@@ -5,7 +5,7 @@ def read(name):
     return (folder/name).read_text(encoding='utf-8')
 def bundle():
     code=read('game.js')
-    for name,mime in [('title.png','image/png'),('arena.png','image/png'),('theme.mp3','audio/mpeg')]:
+    for name,mime in [('title.png','image/png'),('arena.png','image/png'),('ice.webp','image/webp'),('forge.webp','image/webp'),('theme.mp3','audio/mpeg')]:
         encoded=b64encode((folder/name).read_bytes()).decode()
         code=code.replace("'"+name+"'", "'data:"+mime+";base64,"+encoded+"'")
     html=read('index.html')
