@@ -8,6 +8,12 @@
 
 ## 玩法
 
+### v0.3.1 普攻流暢度更新
+
+按住 J 或滑鼠左鍵會持續攻擊。快速點按時，收招期間會記住下一次攻擊，最多排一擊。命中時移動與攻擊計時照常進行。武器、敵人與命中閃光改用預先繪製的圖像。
+
+若畫面仍不順，按 Esc 開啟「效能模式」。遊戲會從 1080p 調至 720p，減少火花、刀光細節和環境粒子，保留敵人預警與傷害判定。此設定會儲存在目前的瀏覽器。
+
 ### v0.3 冰湖與熔爐
 
 按 Enter 開始遠征，再按 1、2 或 3 選擇模式和武器。
@@ -43,7 +49,7 @@
 - index.html 提供畫布，game.js 包含全部遊戲邏輯與像素角色。無需額外安裝套件。
 - weapons 和 relic 控制武器、遺物的基礎數值，boost 計算相鄰格加成，gifts 和 takeRoute 處理鍛爐及分岔。
 - waves 的每個字串是一波怪物，0 是芽怪，1 是蝙蝠，2 是法師，3 是重甲守衛，4 是頭目，5 是晶眼，6 是火靈。enemy 設定生命與移動速度，act 和 bossPattern 控制行為，objective 控制過關條件和增援。
-- maps 和 colors 定義像素圖案與色票。title.png 是標題插圖，arena.png、ice.webp、forge.webp 是三個區域的場景，theme.mp3 是配樂。
+- maps 和 colors 定義像素圖案與色票。title.webp 是標題插圖，arena.webp、ice.webp、forge.webp 是三個區域的場景，theme.mp3 是配樂。
 - 修改後可在解壓縮目錄執行 python pack.py 產生可獨立開啟的 Moonscar.html。此步驟僅需 Python 3。
 
 ## 素材紀錄

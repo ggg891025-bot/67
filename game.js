@@ -5,9 +5,9 @@ const C=document.querySelector('canvas'),g=C.getContext('2d'),PI=Math.PI,T=PI*2,
 const cream='#fff4d9',gold='#ffcf74',mint='#83f8de',red='#ff7886',lilac='#d6a7ff',muted='#a3bed0',ink='#081527',font='"Noto Sans TC","Microsoft JhengHei",sans-serif',serif='"Noto Serif TC","PMingLiU",serif';
 let title=new Image,arena=new Image,ice=new Image,forge=new Image;
 ice.src='ice.webp';forge.src='forge.webp';
-title.src='title.png';arena.src='arena.png';
+title.src='title.webp';arena.src='arena.webp';
 const track=new Audio('theme.mp3');track.loop=true;track.volume=.3;
-let ctx,meta={best:0,wins:0,stars:0,level:[0,0,0],mute:false,shake:true},saved=true;
+let ctx,meta={best:0,wins:0,stars:0,level:[0,0,0],mute:false,shake:true,light:false},saved=true;
 try{Object.assign(meta,JSON.parse(localStorage.getItem('moonscar_v1')))}catch{saved=false}
 function save(){try{localStorage.setItem('moonscar_v1',JSON.stringify(meta))}catch{saved=false}}
 function unlock(){if(meta.mute)return;try{if(!ctx)ctx=new AudioContext();if(ctx.state=='suspended')ctx.resume();if(track.paused&&track.getAttribute('src'))track.play().catch(()=>{})}catch{}}
@@ -34,7 +34,7 @@ function panel(x,y,w,h,fill='#09172bf8',edge='#907656',n=6){
  path(a,fill);path(a,edge,1.25)
 }
 let ghosts=[],flashes=[],kickDir=0;
-let screen='title',time=0,buttons=[],mouse={x:-1,y:-1},held=false,keys={},focus=-1,run,p,enemies,shots,particles,hazards,slashes,words,loot,stats,bagFrom,sel=-1,over=-1,drag=-1,shake=0,stop=0,notice='',nt=0,won=false,helpFrom,backTo;
+let screen='title',time=0,buttons=[],mouse={x:-1,y:-1},held=false,keys={},focus=-1,run,p,enemies,shots,particles,hazards,slashes,words,loot,stats,bagFrom,sel=-1,over=-1,drag=-1,shake=0,notice='',nt=0,won=false,helpFrom,backTo;
 function change(s){if(p){p.buffer=p.rollBuffer=p.castBuffer=0;p.cursor=null;}screen=s;focus=-1;held=false;keys={};buttons=[];drag=sel=over=-1;nt=0}
 function msg(t){notice=t;nt=2.5}
 function hit(x,y,w,h){let i=buttons.length;return focus<0?mouse.x>=x&&mouse.y>=y&&mouse.x<x+w&&mouse.y<y+h:focus===i}
@@ -134,9 +134,28 @@ const maps={
  coin:['...kkkk...','..kwwwgk..','.kwgaagak.','kwgagagoak','kwgagagoak','kgaggggoak','.kgaaaook.','..kaoook..','...kkkk...'],
  vial:['...kkkk...','..kggggk..','...kwwk...','..klwwlk..','.klrrrrlk.','kwrrwrRRRk','klrwrrrrRk','klrrrrRRRk','.klRRRRlk.','..kkkkkk..']
 };
-function sprite(name,x,y,s=2,flip=false,pal={}){
- let a=maps[name];g.save();g.translate(round(x),round(y));g.scale(flip?-s:s,s);
- for(let j=0;j<a.length;j++){let row=a[j];for(let i=0;i<row.length;){let ch=row[i],k=i+1;while(row[k]===ch)k++;if(ch!=='.')rect(i-a[0].length/2,j-a.length/2,k-i,1,pal[ch]||colors[ch]||colors.k);i=k}}
+// Rasterize each tiny palette once. A canvas filter per pixel is costly on hit.
+const spriteCache=new Map();
+let hitPalette=false;
+function sprite(name,x,y,s=2,flip=false,pal=null){
+ const id=name+(pal?JSON.stringify(pal):'')+(hitPalette?'!':'');
+ let tile=spriteCache.get(id);
+ if(!tile){
+  const a=maps[name];
+  tile=document.createElement('canvas');tile.width=a[0].length;tile.height=a.length;
+  const b=tile.getContext('2d');
+  for(let j=0;j<a.length;j++){
+   for(let i=0;i<a[j].length;i++){
+    let ch=a[j][i];if(ch==='.')continue;
+    b.fillStyle=hitPalette?(ch==='k'?'#452641':'#fff8de'):pal?.[ch]||colors[ch]||colors.k;
+    b.fillRect(i,j,1,1)
+   }
+  }
+  spriteCache.set(id,tile)
+ }
+ g.save();g.translate(round(x),round(y));if(flip)g.scale(-1,1);
+ g.imageSmoothingEnabled=false;
+ g.drawImage(tile,-tile.width*s/2,-tile.height*s/2,tile.width*s,tile.height*s);
  g.restore()
 }
 const weapons=[
@@ -184,7 +203,7 @@ function start(w){
 }
 function room(){
  change('play');Object.assign(p,{swing:null,follow:0,step:0,trail:0,shield:run.charm===1?2:0,queued:false,x:480,y:329,inv:1.25,cd:0,dc:0,dash:0,atk:0,anim:0,combo:0,delay:0,burst:0});
- ghosts=[];flashes=[];enemies=[];shots=[];hazards=[];particles=[];slashes=[];words=[];run.wave=0;run.timer=0;run.wait=0;run.set=[...waves[run.f]];if(run.hard)run.set.push(pick(["32103","23311","13032"]));shake=stop=0;spawn();
+ ghosts=[];flashes=[];enemies=[];shots=[];hazards=[];particles=[];slashes=[];words=[];run.wave=0;run.timer=0;run.wait=0;run.set=[...waves[run.f]];if(run.hard)run.set.push(pick(["32103","23311","13032"]));shake=0;spawn();
  let f=run.f;
  run.task=([2,9].includes(f)?'seal':[4,10].includes(f)?'survive':f===6?'collect':'fight');
  run.goal=f===4?20:28;run.reinforce=4;run.storm=2.5;run.count=0;
@@ -214,6 +233,7 @@ function finish(win){
  change('end');fx(win?390:195,win?1080:38,.75,.09)
 }
 function burst(x,y,col,n=10,speed=110){
+ if(meta.light)n=Math.ceil(n*.5);
  for(let i=0;i<n;i++){let a=rand(0,T),s=rand(.25,1)*speed;particles.push({x,y,vx:cos(a)*s,vy:sin(a)*s-16,col,t:rand(.16,.48),r:rand(1.7,4)})}
 }
 function word(x,y,s,col,z=14){words.push({x:x+rand(-9,9),y,t:.65,s,col,z})}
@@ -256,14 +276,14 @@ function shot(o,a,v,d,kind,r=5,life=2){
 }
 function sweep(o,a,half,r,d,col,k){
  slashes.push({x:o.x,y:o.y,a,half,r,col,t:.19,max:.19});
- for(let e of enemies)if(e.spawn<=0&&e.hp>0&&dist(o,e)<=r+e.r&&(dist(o,e)<29||cos(aim(o,e)-a)>=cos(half))){damage(e,d,aim(o,e),k);shake=max(2,shake);stop=.029}
+ for(let e of enemies)if(e.spawn<=0&&e.hp>0&&dist(o,e)<=r+e.r&&(dist(o,e)<29||cos(aim(o,e)-a)>=cos(half))){damage(e,d,aim(o,e),k);if(r>=90)shake=max(1.2,shake)}
 }
 
 // A single buffered press survives a short recovery or dash, including a mouse tap.
 function requestAttack(pointer=false){
- p.buffer=p.dash?max(.145,p.dash+.048):.145;
+ p.buffer=max(.145,p.atk+.025,p.dash+.048);
  p.cursor=pointer?{x:mouse.x,y:mouse.y}:null;
- if(!p.atk&&!p.dash&&stop<=0)attack()
+ if(!p.atk&&!p.dash)attack()
 }
 let airNoise;
 function swish(heavy,second=false){
@@ -286,7 +306,7 @@ function swish(heavy,second=false){
 function impact(e,angle,col,big=false){
  let life=big?.225:.15;
  flashes.push({x:e.x,y:e.y,a:angle+rand(-.26,.26),col,big,t:life,life});
- for(let j=0;j<(big?13:7);j++){
+ for(let j=0;j<(meta.light?5:big?13:7);j++){
   let a=angle+rand(-1.15,1.15)+(j%4===0?PI:0),v=rand(90,big?430:285);
   particles.push({x:e.x,y:e.y,vx:cos(a)*v,vy:sin(a)*v,col:j%3===1?cream:col,t:rand(.09,.235),r:rand(1.2,2.6),streak:true})
  }
@@ -308,9 +328,8 @@ function checkBlade(o){
  }
  if(!count||o.connected)return;
  o.connected=true;
- // Only one impact pause per swing, regardless of crowd size.
- stop=max(stop,o.skill?.018:heavy?.054:.027);
- shake=max(shake,heavy?4.1:2.1);kickDir=o.a;
+ // Keep movement and attack clocks running during every hit.
+ if(heavy){shake=max(shake,o.skill?2:1.4);kickDir=o.a}
  fx(heavy?157:245,42,heavy?.19:.114,heavy?.125:.083,'triangle');
  fx(heavy?1080:1560,365,.065,.031,'sine')
 }
@@ -358,7 +377,7 @@ function move(){
 }
 function dodge(){
  if(p.dc>0){p.rollBuffer=.12;return}
- p.rollBuffer=0;p.step=0;p.anim=0;p.trail=0;p.swing=null;stop=0;
+ p.rollBuffer=0;p.step=0;p.anim=0;p.trail=0;p.swing=null;
  for(let o of slashes)if(o.blade)o.active=0;
  let m=move();p.da=m.x||m.y?m.a:held?aim(p,mouse):p.ang;p.dash=.163;p.dc=stats.dash;p.inv=max(p.inv,.31);
  p.face=cos(p.da)>=0?1:-1;burst(p.x,p.y,mint,9,85);fx(366,57,.2,.04,'triangle')
@@ -440,10 +459,6 @@ function act(e,dt){
 function advance(dt){
  time+=dt;nt-=dt;if(screen!=='play')return;
 
- if(stop>0){
-  let frozen=min(dt,stop);stop-=frozen;dt-=frozen;
-  if(dt<=0)return
- }
  run.timer+=dt;run.elapsed+=dt;shake=max(0,shake-dt*42);
  let wasDash=p.dash;
  for(let k of ['inv','atk','dc','cd','delay','anim','dash','next','follow'])p[k]=max(0,(p[k]||0)-dt);
@@ -618,7 +633,7 @@ function drawEnemy(e){
  circle(x,y+r*.78,r+2,'#020a18a8',0,.35);
  g.save();
  if(e.spawn>0){circle(x,y,r+e.spawn*25,'#e8a7fd',1,.48);g.globalAlpha=1-e.spawn}
- if(e.flash>0)g.filter='brightness(220%)';
+ hitPalette=e.flash>.035;
  if(t===1){
  y+=sin(e.z*9)*4-6;
  for(let d of [-1,1]){
@@ -657,7 +672,7 @@ function drawEnemy(e){
  glow(x,y,79,'#db3c8155');sprite('crown',x,y-52+b,3);
  sprite('brute',x,y-4+b,4,false,{l:'#fcc3ff',s:'#ab63ba',S:'#4f275f',r:'#ff2050',g:'#ffaf58'});
  }else sprite(['bud','bat','mage','brute'][t],x,y-4+b,t===3?2.5:2.12);
- g.restore();
+ hitPalette=false;g.restore();
  if(e.hp<e.max&&t!==4){let Y=y-r-14;rect(x-17,Y,34,5,ink);rect(x-16,Y+1,32*max(0,e.hp/e.max),3,red)}
 }
 function fox(){
@@ -712,14 +727,19 @@ function bladeAngle(o){
  let u=phase(o),arc=1-Math.pow(max(0,1-u*1.83),2);
  return o.a+o.dir*(o.spin?(-.7+T*arc):(-.54+2.07*arc))
 }
+// Reuse the inner contour instead of allocating dozens of points per ribbon.
+const contour=new Float32Array(70);
 function trailBand(radius,ang,span,width,color,lift=0){
- let edge=[],inner=[];
- for(let i=0;i<=34;i++){
-  let u=i/34,a=ang-span*(1-u),v=sin(PI*u),f=(.48+u)*v;
-  let rr=radius-(1-u)*(1-u)*lift;
-  edge.push([cos(a)*rr,sin(a)*rr]);inner.push([cos(a)*(rr-f*width),sin(a)*(rr-f*width)])
+ const steps=meta.light?18:34;
+ g.beginPath();
+ for(let i=0;i<=steps;i++){
+  let u=i/steps,a=ang-span*(1-u),f=(.48+u)*sin(PI*u);
+  let rr=radius-(1-u)*(1-u)*lift,x=cos(a),y=sin(a);
+  g.lineTo(x*rr,y*rr);
+  contour[2*i]=x*(rr-f*width);contour[2*i+1]=y*(rr-f*width)
  }
- path(edge.concat(inner.reverse()),color)
+ for(let i=steps;i>=0;i--)g.lineTo(contour[2*i],contour[2*i+1]);
+ g.closePath();g.fillStyle=color;g.fill()
 }
 function paintBlade(o){
  let u=phase(o),dir=o.dir,rotation=bladeAngle(o),spin=o.spin;
@@ -734,10 +754,10 @@ function paintBlade(o){
   trailBand(r,ang,length*.93,wide*.87,c,15);
   trailBand(r-.3,ang,length*.81,wide*.4,'#f8ffff',11);
   trailBand(r+6,ang-dir*.26,length*.58,2.2,c,8);
-  trailBand(r-wide-7,ang-dir*.09,length*.73,2.9,c+'df',13);
-  trailBand(r-wide-12,ang-dir*.34,length*.52,1.2,cream,11);
+  if(!meta.light)trailBand(r-wide-7,ang-dir*.09,length*.73,2.9,c+'df',13);
+  if(!meta.light)trailBand(r-wide-12,ang-dir*.34,length*.52,1.2,cream,11);
   if(o.flashStep)trailBand(r+9,ang,length,4,cream,12);
-  for(let j=0;j<9;j++){
+  for(let j=0;j<9;j+=meta.light?2:1){
    let k=ang-length*(j+.3)/10,rr=r+4+(j*29%17)+u*14;
    let x=cos(k)*rr,y=sin(k)*rr;
    if(j%4===1)star(x,y,(1-u)*5,c);
@@ -832,7 +852,7 @@ function paintFX(){
 }
 function motes(menu=false){
  g.save();
- for(let i=0;i<(menu?76:36);i++){
+ for(let i=0;i<(meta.light?14:menu?76:36);i++){
  let x=(i*153.789+sin(time*.63+i)*15+25)%960,y=540-((i*391.21+time*(6+i%9))%540);
  g.globalAlpha=.47+.43*sin(i*21+time*1.7);let c=i%5?gold:mint;
  if(i%3===0){glow(x,y,10,c+'80');star(x,y,2.9,c)}else rect(x,y,1.8,1.8,c)
@@ -870,7 +890,7 @@ function stage(){
  bg.filter=['none','hue-rotate(30deg)','hue-rotate(74deg)','hue-rotate(-36deg)','hue-rotate(114deg)','hue-rotate(145deg) saturate(1.3)','none','hue-rotate(-22deg)','hue-rotate(24deg)','none','hue-rotate(-15deg)','saturate(1.35)'][run.f];
  bg.drawImage(run.f<6?arena:run.f<9?ice:forge,0,0,1672,941)}g.drawImage(floorCache,0,0,960,540);
  if(run.f<6)motes();
- else for(let i=0;i<75;i++){
+ else for(let i=0;i<(meta.light?22:75);i++){
   let y=(i*381+time*(25+i%39))%540;
   let x=(25+i*157+sin(time+i)*16)%960;
   if(run.f<9)circle(x,y,1+i%3*.45,'#e4f7ff91');
@@ -916,7 +936,7 @@ function hud(){
 
 
 function home(){
- text('v0.3',925,517,12,cream,'right',600,font,3);
+ text('v0.3.1',925,517,12,cream,'right',600,font,3);
  let x=237;
  g.save();g.shadowColor='#010514';g.shadowBlur=18;g.shadowOffsetY=6;
  let fill=g.createLinearGradient(0,126,0,211);fill.addColorStop(0,'#fffbea');fill.addColorStop(.53,'#fff0c6');fill.addColorStop(1,'#e0a052');
@@ -1015,7 +1035,8 @@ function pauseMenu(){
  button(355,263,250,40,'操作指南',()=>{helpFrom='pause';change('guide')});
  button(355,316,119,40,meta.mute?'音效 關':'音效 開',toggle);
  button(486,316,119,40,meta.shake?'震動 開':'震動 關',()=>{meta.shake=!meta.shake;save()});
- button(355,394,250,40,'放棄本次遠征',()=>change('confirm'))
+ button(355,369,250,40,meta.light?'效能模式　開  ·  720p':'效能模式　關  ·  1080p',()=>{meta.light=!meta.light;save()});
+ button(355,437,250,40,'放棄本次遠征',()=>change('confirm'))
 }
 function confirmExit(){
  panel(255,160,450,216);text('要放棄遠征嗎？',480,215,25,gold);text('本局的遺物與金幣會消失，也不會取得星火。',480,257,14,muted);
@@ -1031,7 +1052,9 @@ function end(){
  button(492,430,205,45,'返回主畫面',()=>change('title'))
 }
 function draw(){
- buttons=[];g.setTransform(2,0,0,2,0,0);rect(0,0,960,540,'#030c1b');
+ const width=meta.light?1280:1920;
+ if(C.width!==width){C.width=width;C.height=width*9/16}
+ buttons=[];g.setTransform(width/960,0,0,width/960,0,0);rect(0,0,960,540,'#030c1b');
  let level=['play','route','camp','pause','loot','bag','end','confirm'].includes(screen)||screen==='guide'&&helpFrom==='pause';
  if(level)stage();else{g.drawImage(title,0,0,960,540);motes(true)}
  if(screen!=='play'&&screen!=='title')rect(0,0,960,540,'#030d21d6');
