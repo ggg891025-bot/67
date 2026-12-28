@@ -1,0 +1,604 @@
+
+"use strict";
+const C=document.querySelector('canvas'),g=C.getContext('2d'),PI=Math.PI,T=PI*2,
+{sin,cos,atan2,hypot,max,min,abs,round,floor,random}=Math,rand=(a,b)=>a+random()*(b-a),pick=a=>a[floor(random()*a.length)],clamp=(x,a,b)=>max(a,min(b,x)),dist=(a,b)=>hypot(a.x-b.x,a.y-b.y),aim=(a,b)=>atan2(b.y-a.y,b.x-a.x);
+const cream='#fff4d9',gold='#ffcf74',mint='#83f8de',red='#ff7886',lilac='#d6a7ff',muted='#a3bed0',ink='#081527',font='"Noto Sans TC","Microsoft JhengHei",sans-serif',serif='"Noto Serif TC","PMingLiU",serif';
+let title=new Image,arena=new Image;
+title.src='title.png';arena.src='arena.png';
+const track=new Audio('theme.mp3');track.loop=true;track.volume=.3;
+let ctx,meta={best:0,wins:0,stars:0,level:[0,0,0],mute:false,shake:true},saved=true;
+try{Object.assign(meta,JSON.parse(localStorage.getItem('moonscar_v1')))}catch{saved=false}
+function save(){try{localStorage.setItem('moonscar_v1',JSON.stringify(meta))}catch{saved=false}}
+function unlock(){if(meta.mute)return;try{if(!ctx)ctx=new AudioContext();if(ctx.state=='suspended')ctx.resume();if(track.paused&&track.getAttribute('src'))track.play().catch(()=>{})}catch{}}
+function fx(f,end,d=.09,v=.035,type='sine'){
+ if(!ctx||meta.mute)return;
+ let o=ctx.createOscillator(),a=ctx.createGain(),t=ctx.currentTime;
+ o.type=type;o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(end,t+d);
+ a.gain.value=v;a.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(a).connect(ctx.destination);o.start(t);o.stop(t+d);
+}
+function toggle(){meta.mute=!meta.mute;if(meta.mute)track.pause();else unlock();save()}
+function full(){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else document.documentElement.requestFullscreen?.().catch(()=>{})}
+function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
+function path(points,c,l=0){g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(l){g.strokeStyle=c;g.lineWidth=l;g.stroke()}else{g.closePath();g.fillStyle=c;g.fill()}}
+function line(x,y,X,Y,c,w=1){path([[x,y],[X,Y]],c,w)}
+function circle(x,y,r,c,w=0,sy=1){g.beginPath();g.ellipse(x,y,r,r*sy,0,0,T);if(w){g.lineWidth=w;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}}
+function glow(x,y,r,c){let a=g.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,c);a.addColorStop(1,c.slice(0,7)+'00');rect(x-r,y-r,2*r,2*r,a)}
+function star(x,y,r,c=gold){path([[x,y-r],[x+r*.24,y-r*.24],[x+r*.8,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r*.8,y],[x-r*.24,y-r*.24]],c)}
+function diamond(x,y,r,c,w=0){path([[x,y-r],[x+r,y],[x,y+r],[x-r,y],[x,y-r]],c,w)}
+function text(s,x,y,z=14,c=cream,align='center',weight=600,f=font,outline=0){
+ g.font=weight+' '+z+'px '+f;g.textAlign=align;g.textBaseline='middle';if(outline){g.strokeStyle='#081225';g.lineWidth=outline;g.lineJoin='round';g.strokeText(s,x,y)}g.fillStyle=c;g.fillText(s,x,y)
+}
+function panel(x,y,w,h,fill='#09172bf8',edge='#907656',n=6){
+ let a=[[x+n,y],[x+w-n,y],[x+w,y+n],[x+w,y+h-n],[x+w-n,y+h],[x+n,y+h],[x,y+h-n],[x,y+n],[x+n,y]];
+ path(a,fill);path(a,edge,1.25)
+}
+let screen='title',time=0,buttons=[],mouse={x:-1,y:-1},held=false,keys={},focus=-1,run,p,enemies,shots,particles,hazards,slashes,words,loot,stats,bagFrom,sel=-1,over=-1,drag=-1,shake=0,stop=0,notice='',nt=0,won=false,helpFrom,backTo;
+function change(s){screen=s;focus=-1;held=false;keys={};buttons=[];drag=sel=over=-1;nt=0}
+function msg(t){notice=t;nt=2.5}
+function hit(x,y,w,h){let i=buttons.length;return focus<0?mouse.x>=x&&mouse.y>=y&&mouse.x<x+w&&mouse.y<y+h:focus===i}
+function button(x,y,w,h,label,action,primary=false,z=15){
+ let hot=hit(x,y,w,h);buttons.push({x,y,w,h,action});
+ let c=primary?ink:(hot?gold:cream);
+ panel(x,y+3,w,h,'#030a17','#030a17');
+ panel(x,y,w,h,primary?hot?'#ffeda8':'#efbe69':hot?'#253656':'#0c1b32ea',primary?'#ffe9a8':hot?gold:'#647387');
+ if(primary){panel(x+3,y+3,w-6,h-6,'#ffffff00','#b47f3e',4);diamond(x+17,y+h/2,3.5,'#906432');diamond(x+w-17,y+h/2,3.5,'#906432')}
+ if(hot&&!primary){star(x+12,y+h/2,4);star(x+w-12,y+h/2,4)}
+ text(label,x+w/2,y+h/2-.5,z,c,'center',750)
+}
+function ornament(x,y,w){for(let i of [-1,1]){line(x+i*13,y,x+i*w,y,'#cfab68');diamond(x+i*w,y,2,gold);diamond(x+i*18,y,3,gold)}star(x,y,8)}
+function head(label,sub){text(label,480,76,32,cream,'center',900,serif);text(sub,480,118,14,muted);ornament(480,37,72)}
+
+
+// Pixel sprites are drawn from small indexed patterns. Feet, tails and weapons animate separately.
+const colors={k:'#100f26',o:'#f37b32',O:'#bf4228',a:'#ffb64d',w:'#fff2cb',W:'#ffe0ab',m:mint,t:'#1fc8b5',T:'#117186',b:'#284276',B:'#162447',g:gold,r:'#fb5464',R:'#a52551',p:'#a161db',P:'#563394',v:lilac,s:'#8798b5',S:'#42517b',l:'#cbeaff',G:'#93ec75',h:'#44af75',H:'#237067'};
+const maps={
+ fox:[
+ '..kk..........kk..',
+ '..kbk........kbk..',
+ '..kOok......koOk..',
+ '..koWokkkkkkoaok..',
+ '..koaoaaaaaaoWok..',
+ '..kOoooaaaooooOk..',
+ '.kOoooooaoooooook.',
+ '.koookkoooookkook.',
+ 'kooowklowwwolkwoOk',
+ '.kwwwkkwwkwwkkwwk.',
+ '..kWWwwwkkkwwWWk..',
+ '...kkWwwwwwwWkk...',
+ '..kTtmmttttttTk...',
+ '...kTtttttmTTk....',
+ '..kBbTTTtgTBbok...',
+ '..kOBbbBgbBBOWk...',
+ '..kwkBgBBBBkgwk...',
+ '...kgggggggggk....',
+ '..kBBBBkWwkBBBk...',
+ '..kkkkk.kk.kkkk...'],
+ tail:['.kkk......','kwwwkk....','kwwwwak...','kWwaoook..','.kaaooook.','.koooooook','..kOooooOk','...kkOOOk.','.....kkk..'],
+ bud:['........kk.....','...kkk.kGhk....','..kGGhkhHk.....','...kkkhkk......','....kHHHkkk....','..kkGmmGGhhk...','.kGmwwGGGGhhk..','.kGwGGGGGGGhhk.','kGGGhGGGGhGghk.','kGGkkGGGkkGghhk','kGhkkGhGkkGhhhK','khhGGkkkGGhhhHk','.kHhhhhhhhhHHk.','..kkHHHHHHHkk..','....kkkkkkk....'],
+ bat:['..kk.......kk..','..kvk.....kvk..','..kpvkkkkkvpk..','..kppvvvvvppk..','.kPpppppppppPk.','.kPBkkkkkkkBPk.','kPPkrrkkkrrkPPk','kPPkggkkkggkPPk','.kPBkwkkkwkBPk.','..kkPPpppPPkk..','....kPk.kPk....','.....k...k.....'],
+ wing:['kk........','kvkk......','kppvkk....','kPpppvkk..','.kPppppvkk','.kPPpPpPPk','..kPkPpkPk','..kk.kPk.k','......k...'],
+ mage:['.......kk.......','......kllk......','.....kbllbk.....','....kbbssbbk....','...kBbmtmtbBk...','...kBBbmtbBBk...','..kkBBbgbbBBkk..','.kgsggggggggsgk.','kkBBkkkkkkkkBBkk','..kbkmmkkmmkbk..','..kBkttkkttkBk..','...kBkkkkkkBk...','..kbbBsggsBbbk..','.kBbBbBttBbBbBk.','.kgBBbBttBbBBgk.','..kBbBsggsBbBk..','.kBbsBBbbBBsbBk.','.kkkkkkkkkkkkkk.'],
+ brute:['kk...............kk','kwk.............kwk','kWWkk..kkkkk..kkWWk','kgggkkgllsllgkkgggk','.kkgSSlllslllSSgkk.','..kSsssssWsssssSk..','..kSSSsssgsssSSSk..','..kgkkkkkgkkkkkgk..','..kSkrrrkkkrrrkSk..','..kSkgggkkkgggkSk..','.kkSkkkkkgkkkkkSkk.','kslgSSSgsssgSSSglsk','ksSkkSgSSSSSgSkkSsk','kSkkgkkkkrkkkkgkkSk','kgkSkgSsgggsSgkSkgk','kkkSkSSSSgSSSSkSkkk','..kkkgggggggggkkk..','...kSSSkk.kkSSSk...','...kkkkk...kkkkk...'],
+ crown:['.kk...............kk.','.kgk......k......kgk.','.kWgk....kwk....kgWk.','.kWggk..kgwgk..kggWk.','..kgsgkkgggggkkgsgk..','..kggrggggvggggrggk..','...kkkkkkkkkkkkkkk...'],
+ sword:['...........kwk','..........kmwk','.........kmwk.','........kmwk..','.......kmwk...','......kmwk....','..kk.kmwk.....','..kgkmwk......','...kgwk.......','....kgk.......','...kTkgk......','..kTk.kk......','.kgk..........','..k...........'],
+ bow:['....kkk.......','....kagkkk....','....kWkoagk...','.....kWkkogk..','.....kw..kogk.','.....kw...kgk.','.....kw...ktk.','.....kw...ktk.','.....kw...kgk.','.....kw..kogk.','.....kWkkogk..','....kWkoagk...','....kagkkk....','....kkk.......'],
+ staff:['.........kkk..','.......kkvmvk.','......kgkpmvk.','......kgPppkgk','......kggkkgk.','.......kgggk..','......kgkkk...','.....kgk......','....kbk.......','...kbk........','..kbk.........','.kgk..........','..k...........'],
+ heart:['..kkk..kkk..','.kwwrkkrrrk.','kwrrrrrrrrrk','krwrrrrrrRrk','krrrrrrrRRRk','.krrrrrRRRk.','..krrrRRRk..','...krRRRk...','....kRRk....','.....kk.....'],
+ gem:['.....kk.....','....kwwk....','...kwmmmk...','..kwmmtmtk..','.kwmmmtmttk.','kwmmmttttTTk','.kmttttTTTk.','..ktttTTTk..','...ktTTTk...','....kTTk....','.....kk.....'],
+ leaf:['........kkk.','......kkGGk.','....kkGmGhk.','...kGmmGGhk.','..kGmmGkhHk.','..kGGGkhHk..','..khGkhHHk..','..kHkhHkk...','...kkkK.....','..kk........'],
+ fire:['.....k......','.....krk....','....krork...','..k.krork...','.krkroaork..','.krroaagork.','kRroagwgaok.','kRrogwwggok.','.kRogwwgok..','..kRogook...','...kkkkk....'],
+ rune:['..kkkkkkkk..','.kllssssssk.','.ksbbggbbSk.','.ksbgwwgbSk.','.ksgwmmtgSk.','.ksbgttgbSk.','.ksbbggbbSk.','.ksbbbbbbSk.','.kSSSggSSSk.','..kkkkkkkk..'],
+ bolt:['......kkkk.','.....kwggk.','....kwggk..','...kwggk...','..kwggkkkk.','.kwgggggk..','.kkkkggk...','...kggk....','..kgak.....','.kgk.......','.kk........'],
+ coin:['...kkkk...','..kwwwgk..','.kwgaagak.','kwgagagoak','kwgagagoak','kgaggggoak','.kgaaaook.','..kaoook..','...kkkk...'],
+ vial:['...kkkk...','..kggggk..','...kwwk...','..klwwlk..','.klrrrrlk.','kwrrwrRRRk','klrwrrrrRk','klrrrrRRRk','.klRRRRlk.','..kkkkkk..']
+};
+function sprite(name,x,y,s=2,flip=false,pal={}){
+ let a=maps[name];g.save();g.translate(round(x),round(y));g.scale(flip?-s:s,s);
+ for(let j=0;j<a.length;j++){let row=a[j];for(let i=0;i<row.length;){let ch=row[i],k=i+1;while(row[k]===ch)k++;if(ch!=='.')rect(i-a[0].length/2,j-a.length/2,k-i,1,pal[ch]||colors[ch]||colors.k);i=k}}
+ g.restore()
+}
+const weapons=[
+ ['sword','潮月刃','近戰 ・ 三段斬','第三擊環斬周圍敵人','月輪斬','大範圍連斬並擊退敵人',24,.31,4.5,mint],
+ ['bow','逐風弓','遠程 ・ 貫穿','箭矢可貫穿三個目標','流星雨','連射三波扇形穿透箭',17,.24,5,gold],
+ ['staff','星燼杖','魔法 ・ 爆破','命中時炸傷附近敵人','星隕術','在敵人腳下降下隕星',31,.49,5.5,lilac]
+];
+const relic=[
+ ['fire','餘燼之心','攻擊力 +',18,'%',red],
+ ['leaf','風精之葉','攻擊速度 +',20,'%',mint],
+ ['gem','霜晶','暴擊率 +',14,'%',mint],
+ ['heart','琥珀果','生命上限 +',28,'',red],
+ ['bolt','雷鳥之羽','命中時有機率引雷 ',18,'%',gold],
+ ['rune','月光石板','相鄰遺物效果 +',50,'%',gold],
+ ['vial','緋紅露水','擊殺回復生命 +',2,'',red],
+ ['bow','獵手之弦','技能冷卻縮短 ',15,'%',gold],
+ ['staff','夜行枝','移速與閃避恢復 +',15,'%',lilac],
+ ['sword','碎星鋒','暴擊傷害 +',70,'%',lilac]
+];
+const adjacent=(i,j)=>abs(floor(i/4)-floor(j/4))+abs(i%4-j%4)===1;
+function power(i){let v=run.bag[i];if(v==null)return 0;let n=1;if(v!==5)run.bag.forEach((k,j)=>{if(k===5&&adjacent(i,j))n+=.5});return n}
+function boost(){
+ let a=relic.map(()=>0);run.bag.forEach((k,i)=>{if(k!=null)a[k]+=power(i)*relic[k][3]});
+ let hp=100+meta.level[0]*10+a[3];
+ stats={hp,dmg:weapons[run.w][6]*(1+meta.level[1]*.05+a[0]*.01),delay:weapons[run.w][7]/(1+a[1]*.01),crit:min(1,.1+a[2]*.01),zap:a[4]/100,heal:a[6],cd:weapons[run.w][8]*max(.35,1-a[7]/100),speed:163*(1+a[8]/100),dash:.95/(1+a[8]/100),mult:1.8+a[9]/100};
+ p.hp=min(p.hp,hp)
+}
+
+
+const rooms=['苔光庭院','徘徊石廊','暮色迴廊','星落花園','寂靜王庭','蝕月祭壇'];
+const waves=[['0000','0010'],['00110','02011'],['00310','03201'],['102210','300321'],['133021','3023210'],['4']];
+function start(w){
+ run={w,f:0,kills:0,bonus:0,hard:false,art:-1,charm:-1,coins:0,bag:Array(12).fill(null),elapsed:0,stars:0};run.bag[5]=5;run.bag[6]=w===1?1:0;
+ p={r:11,hp:100+meta.level[0]*10,pots:1+meta.level[2],face:1,ang:0,walk:0};boost();room()
+}
+function room(){
+ change('play');Object.assign(p,{shield:run.charm===1?2:0,queued:false,x:480,y:329,inv:1.25,cd:0,dc:0,dash:0,atk:0,anim:0,combo:0,delay:0,burst:0});
+ enemies=[];shots=[];hazards=[];particles=[];slashes=[];words=[];run.wave=0;run.timer=0;run.wait=0;run.set=[...waves[run.f]];if(run.hard)run.set.push(pick(["32103","23311","13032"]));shake=stop=0;spawn()
+}
+function spawn(){
+ let a=run.set[run.wave++],base=rand(0,T);
+ for(let i=0;i<a.length;i++){
+ let type=+a[i],ang=base+T*i/a.length;
+ let x=480+cos(ang)*rand(258,365),y=276+sin(ang)*rand(122,154);
+ if(dist({x,y},p)<163){x=960-x;y=y>270?130:420}
+ enemy(type,type===4?480:x,type===4?173:y)
+ }
+}
+function enemy(t,x,y){
+ let elite=run.hard&&run.wave===3;let hp=round([46,38,66,121,1830][t]*(t===4?1:1+run.f*.13)*(elite?1.3:1));
+ enemies.push({elite,x,y,t,hp,max:hp,r:[14,13,15,20,33][t],spd:[49,84,40,37,33][t]+run.f*3,cool:rand(.65,1.7),z:rand(0,T),spawn:.65,flash:0,mode:'',action:0,phase:0,aim:0,kx:0,ky:0})
+}
+function finish(win){
+ if(screen!=='play')return;won=win;run.stars=run.bonus+run.f+(win?6:1)+floor(run.kills/12);
+ meta.stars+=run.stars;meta.best=max(meta.best,run.f+1);if(win)meta.wins++;save();
+ change('end');fx(win?390:195,win?1080:38,.75,.09)
+}
+function burst(x,y,col,n=10,speed=110){
+ for(let i=0;i<n;i++){let a=rand(0,T),s=rand(.25,1)*speed;particles.push({x,y,vx:cos(a)*s,vy:sin(a)*s-16,col,t:rand(.16,.48),r:rand(1.7,4)})}
+}
+function word(x,y,s,col,z=14){words.push({x:x+rand(-9,9),y,t:.65,s,col,z})}
+function heal(n){let diff=min(stats.hp-p.hp,n);if(diff>0){p.hp+=diff;word(p.x,p.y-30,'+'+diff,mint);burst(p.x,p.y,mint,12)}}
+function potion(){if(!p.pots)return msg('藥水已用完');if(p.hp>=stats.hp)return msg('生命已滿');p.pots--;heal(45);fx(355,817,.23)}
+function bound(e){e.x=clamp(e.x,51+e.r,909-e.r);e.y=clamp(e.y,85+e.r,487-e.r)}
+function hurt(n){
+ if(p.inv>0||p.hp<=0)return;
+ if(p.shield>0){p.shield--;p.inv=.88;burst(p.x,p.y,mint,22);word(p.x,p.y-30,'格擋',mint);fx(893,350,.2);return}p.hp=max(0,p.hp-n);p.inv=.88;shake=6;fx(170,31,.28,.075,'sawtooth');burst(p.x,p.y,red,16);word(p.x,p.y-33,'−'+n,red,20);
+ if(!p.hp)finish(false)
+}
+function damage(e,d,ang,k=0,chain=true){
+ if(e.hp<=0||e.spawn>0)return;
+ let crit=random()<stats.crit,n=round(d*(crit?stats.mult:1));e.hp-=n;e.flash=.1;
+ if(e.t!==4&&e.mode!=='rush'){e.kx+=cos(ang)*k;e.ky+=sin(ang)*k}
+ word(e.x,e.y-e.r-10,n+(crit?'!':''),crit?gold:cream,crit?19:14);
+ burst(e.x,e.y,crit?gold:mint,crit?10:5);fx(185,49,.105,.05,'triangle');
+ if(e.hp<=0){
+  run.kills++;run.coins+=e.t===3?9:5;burst(e.x,e.y,gold,14,130);heal(stats.heal);fx(650,1030,.15,.02);
+ }
+ if(chain&&random()<stats.zap){
+ let b=nearest(e,e);if(!b&&e.hp>0)b=e;
+ if(b){let sx=b===e?e.x-14:e.x,sy=b===e?e.y-85:e.y;slashes.push({line:true,x:sx,y:sy,X:b.x,Y:b.y,t:.16,max:.16,col:gold});damage(b,stats.dmg*1.25,ang,35,false);fx(1010,113,.17,.023,'square')}
+ }
+}
+function nearest(o,except=null){let n=null,d=1e5;for(let e of enemies)if(e!==except&&e.hp>0&&dist(o,e)<d){n=e;d=dist(o,e)}return n}
+function target(){
+ let n=nearest(p);return held?aim(p,mouse):n?aim(p,n):p.ang
+}
+function shot(o,a,v,d,kind,r=5,life=2){
+ shots.push({x:o.x,y:o.y,a,v,d,kind,r,t:life,hits:[],x0:o.x,y0:o.y})
+}
+function sweep(o,a,half,r,d,col,k){
+ slashes.push({x:o.x,y:o.y,a,half,r,col,t:.19,max:.19});
+ for(let e of enemies)if(dist(o,e)<=r+e.r&&(dist(o,e)<29||cos(aim(o,e)-a)>=cos(half))){damage(e,d,aim(o,e),k);shake=max(2,shake);stop=.029}
+}
+function attack(){
+ p.ang=target();p.face=cos(p.ang)>=0?1:-1;p.combo=p.delay>0?(p.combo+1)%3:0;p.delay=.83;p.anim=.17;p.atk=stats.delay;
+ let a=p.ang,d=stats.dmg,t=run.art;
+ if(!run.w){let fin=p.combo===2;sweep(p,a,fin?PI:1.53,(fin?99:84)*(t===1?1.35:1),d*(fin?1.55:1)*(t===1?1.15:1),fin?gold:mint,fin?245:116);if(t===0&&fin)shot(p,a,550,d*1.5,"arrow",19);fx(480,53,.16,.035,'triangle')}
+ if(run.w===1){shot(p,a,t===1?750:590,d*(t===1?1.4:1),'arrow',6);if(t===0)for(let i of [-1,1])shot(p,a+i*.23,575,d*.55,'arrow',5);fx(770,145,.14,.035,'triangle')}
+ if(run.w===2){shot(p,a,390,d,'orb',9);fx(238,710,.18,.025,'triangle')}
+}
+function skill(){
+ if(p.cd>0)return;if(p.dash>0){p.queued=true;return}
+ p.cd=stats.cd;p.inv=max(p.inv,.32);p.ang=target();p.face=cos(p.ang)>=0?1:-1;
+ fx(198,1065,.37,.05,'triangle');burst(p.x,p.y,weapons[run.w][9],22,180);
+ if(run.w===0){p.burst=3;p.next=0}
+ if(run.w===1){p.burst=3;p.next=0}
+ if(run.w===2){for(let e of enemies.filter(e=>e.hp>0).slice(0,8))hazards.push({x:e.x,y:e.y,r:95,t:.36,max:.36,friendly:true});if(!enemies.length)p.cd=0}
+}
+function move(){
+ let x=+(keys.KeyD||keys.ArrowRight||false)-+(keys.KeyA||keys.ArrowLeft||false);
+ let y=+(keys.KeyS||keys.ArrowDown||false)-+(keys.KeyW||keys.ArrowUp||false);
+ return {x,y,a:atan2(y,x)}
+}
+function dodge(){
+ if(p.dc>0)return;
+ let m=move();p.da=m.x||m.y?m.a:held?aim(p,mouse):p.ang;p.dash=.163;p.dc=stats.dash;p.inv=max(p.inv,.31);
+ fx(366,57,.2,.04,'triangle')
+}
+function danger(x,y,r,t){hazards.push({x,y,r,t,max:t})}
+function ring(e,n,offset,speed){for(let i=0;i<n;i++)shot(e,offset+T*i/n,speed,14,'foe',6,5)}
+function act(e,dt){
+ let {t}=e,d=dist(e,p),a=aim(e,p),fast=e.hp<e.max*.5;e.z+=dt;e.flash-=dt;e.cool-=dt;
+ if(e.spawn>0){e.spawn-=dt;return}
+ e.x+=e.kx*dt;e.y+=e.ky*dt;e.kx*=Math.exp(-10*dt);e.ky*=Math.exp(-10*dt);
+ if(e.mode){
+ e.action-=dt;
+ if(e.mode==='rush'){e.x+=cos(e.aim)*dt*412;e.y+=sin(e.aim)*dt*412;if(d<e.r+12)hurt(t===4?21:14);if(e.action<=0){e.mode='rest';e.action=.55}}
+ else if(e.action<=0){
+ let m=e.mode;e.mode='';
+ if(m==='wind'){e.mode='rush';e.action=t===4?.72:.49;fx(112,40,.2)}
+ if(m==='cast'){for(let i=-1;i<=1;i++)shot(e,e.aim+i*.25,137,11,'foe',5,5);fx(358,198,.1)}
+ if(m==='nova'){ring(e,fast?18:13,e.aim,118);if(fast)ring(e,13,e.aim+.17,76);shake=4;fx(180,56,.31)}
+ if(m==='bite'){if(d<e.r+32)hurt(t===0?10:12);burst(e.x,e.y,red,6)}
+ }
+ }else if(t===4&&e.cool<=0){
+ e.phase++;e.aim=a;e.cool=fast?1.77:2.28;
+ if(e.phase%3===1){e.mode='nova';e.action=.72}
+ if(e.phase%3===2){for(let i=0;i<(fast?6:4);i++)danger(clamp(p.x+cos(a+i*1.8)*i*45,80,880),clamp(p.y+sin(a+i*1.8)*i*45,109,462),57,.8+i*.11);e.mode='rest';e.action=.71}
+ if(e.phase%3===0){e.mode='wind';e.action=.71;if(enemies.length<4)enemy(pick([0,1,2]),e.x<480?770:190,180)}
+ }else if(t===3&&e.cool<=0&&d<263){e.mode='wind';e.action=.65;e.aim=a;e.cool=2.6}
+ else if(t===2&&e.cool<=0){e.mode='cast';e.action=.56;e.aim=a;e.cool=2.3}
+ else if(t<2&&d<e.r+20&&e.cool<=0){e.mode='bite';e.action=.37;e.cool=1.17}
+ else{
+ let v=e.spd*(t===2?(d>245?1:d<170?-.82:0):d>e.r+11?1:0);
+ if(t===1&&d>55)a+=.59*sin(e.z*5);
+ e.x+=v*cos(a)*dt;e.y+=v*sin(a)*dt;
+ if(t>=3&&d<e.r+8)hurt(t===4?16:12)
+ }
+ bound(e)
+}
+function advance(dt){
+ time+=dt;nt-=dt;if(screen!=='play')return;
+ if(stop>0){stop-=dt;return}
+ run.timer+=dt;run.elapsed+=dt;shake=max(0,shake-34*dt);
+ let wasDash=p.dash;for(let k of ['inv','atk','dc','cd','delay','anim','dash','next'])p[k]=max(0,(p[k]||0)-dt);
+ if(wasDash&&!p.dash){if(run.charm===0)sweep(p,0,PI,101,stats.dmg*1.6,mint,130);if(p.queued){p.queued=false;skill()}}
+ let m=move();p.moving=m.x||m.y;
+ if(p.dash>0){p.x+=cos(p.da)*680*dt;p.y+=sin(p.da)*680*dt;burst(p.x,p.y,mint,3,65)}
+ else if(p.moving){p.x+=cos(m.a)*dt*stats.speed;p.y+=sin(m.a)*dt*stats.speed;p.walk+=dt*17;if(m.x&&!p.anim)p.face=m.x;if(!held&&!keys.KeyJ)p.ang=m.a}
+ bound(p);
+ if((held||keys.KeyJ)&&!p.atk&&!p.dash)attack();
+ if(p.burst&&!p.next){
+ p.burst--;p.next=.14;
+ if(!run.w)sweep(p,p.ang,PI,148,stats.dmg*1.12,p.burst===1?gold:mint,62);
+ else for(let i=-3;i<=3;i++)shot(p,target()+i*.16,491,stats.dmg*.86,'arrow',8)
+ }
+ for(let i=0;i<enemies.length;i++){
+ let e=enemies[i];if(e.hp<=0)continue;act(e,dt);if(screen!=='play')return;
+ for(let j=0;j<i;j++){let b=enemies[j],d=dist(e,b),k=(e.r+b.r+4-d)*.5;if(k>0){let a=aim(e,b);e.x-=cos(a)*k;e.y-=sin(a)*k;b.x+=cos(a)*k;b.y+=sin(a)*k;bound(e);bound(b)}}
+ }
+ for(let s of shots){
+ s.t-=dt;s.x+=cos(s.a)*s.v*dt;s.y+=sin(s.a)*s.v*dt;
+ if(s.x<42||s.x>918||s.y<70||s.y>496)s.t=0;
+ if(s.kind==='foe'){if(dist(p,s)<s.r+10&&p.dash<=0){hurt(s.d);s.t=0;if(screen!=='play')return}}
+ else for(let e of enemies){
+ if(e.spawn>0||e.hp<=0||s.hits.includes(e)||dist(e,s)>e.r+s.r)continue;
+ if(s.kind==='arrow'){damage(e,s.d,s.a,46);s.hits.push(e);if(s.hits.length===3){s.t=0;break}}
+ else{sweep(s,0,PI,run.art===1?86:57,s.d*(run.art===1?1.25:1),lilac,90);if(run.art===0)hazards.push({x:s.x,y:s.y,r:62,t:.28,max:.28,friendly:true,echo:true});burst(s.x,s.y,lilac,16);s.t=0;break}
+ }}
+ shots=shots.filter(s=>s.t>0);
+ for(let h of hazards)if((h.t-=dt)<=0){
+ if(h.friendly){sweep(h,0,PI,h.r,stats.dmg*(h.echo?.8:2.3),lilac,130);burst(h.x,h.y,lilac,25)}
+ else{if(dist(h,p)<h.r+6)hurt(18);burst(h.x,h.y,red,20,170);shake=4;if(screen!=='play')return}
+ }
+ hazards=hazards.filter(h=>h.t>0);
+ particles=particles.filter(o=>{o.x+=o.vx*dt;o.y+=o.vy*dt;o.vy+=125*dt;return(o.t-=dt)>0});
+ words=words.filter(o=>{o.y-=dt*45;return(o.t-=dt)>0});slashes=slashes.filter(o=>(o.t-=dt)>0);
+ enemies=enemies.filter(e=>e.hp>0);
+ if(!enemies.length||run.f===5&&!enemies.some(e=>e.t===4)){
+ shots=[];hazards=[];enemies=[];run.wait+=dt;
+ if(run.wait>.76){run.wait=0;if(run.wave<run.set.length)spawn();else if(run.f===5)finish(true);else{if(run.hard)run.bonus+=3;change('loot');roll();fx(430,926,.3)}}
+ }
+}
+function roll(){let pool=relic.map((_,i)=>i);loot=[];while(loot.length<3)loot.push(pool.splice(floor(random()*pool.length),1)[0])}
+function reward(k){
+ if(k===-1)heal(40);else{let i=[1,4,9,6,5,10,2,7,8,0,11,3].find(n=>run.bag[n]==null);run.bag[i]=k;boost();if(k===3)heal(round(28*power(i)))}
+ fx(550,895,.17);openBag('next')
+}
+function openBag(from){bagFrom=from;change('bag')}
+function closeBag(){if(bagFrom==='next'){if(run.f<4)change('route');else{run.hard=false;run.f++;room()}}else change(bagFrom)}
+function swap(i,j){let a=run.bag;[a[i],a[j]]=[a[j],a[i]];boost();sel=-1;fx(554,293,.14)}
+
+const gifts=[
+ [['sword','遠潮','每次環斬額外射出一道貫穿劍氣。'],['fire','破浪','普通斬擊距離增加 35%，傷害提高 15%。']],
+ [['bow','分羽','每次普攻另射兩支 55% 傷害的側箭。'],['bolt','穿雲','普通箭矢加速，基礎傷害提高 40%。']],
+ [['staff','餘燼','普通法球爆炸後，原地再炸一次。'],['fire','焰潮','法球爆炸半徑增加 50%，傷害提高 25%。']],
+ [['gem','踏月','閃避結束時釋放一次環形衝擊。'],['heart','守夜','每層獲得兩次抵擋傷害的護盾。']]
+];
+function route(){
+ let f=run.f,road=f%2===0;
+ head(road?'岔 路':'月 光 鍛 爐',road?'選擇通往第 '+(f+2)+' 層的路。':'選擇一項強化，持續到本次遠征結束。');
+ let choices=road?[['leaf','靜泉小徑','補充一瓶藥水，沿原路前進。'],['crown','守衛密道','加戰一波精英守衛，清場獲得 3 星火。']]:gifts[f===1?run.w:3];
+ choices.forEach(([icon,name,desc],i)=>{
+ let x=133+i*355,c=i?gold:mint,b=hit(x,159,339,247);
+ buttons.push({x,y:159,w:339,h:247,action:()=>takeRoute(i)});
+ panel(x,159,339,247,b?'#1d3448':'#0b192ef7',b?gold:'#668297',10);
+ let X=x+169.5;
+ glow(X,227,62,c+'46');sprite(icon,X,227,4);
+ text(name,X,295,23,c,'center',900,serif);text(desc,X,339,14,cream);text('選擇   '+(i+1),X,378,13,gold)
+ });
+ button(389,448,182,42,'查看背包  B',()=>openBag('route'))
+}
+function takeRoute(i){
+ run.hard=false;
+ if(run.f%2===0){run.hard=!!i;if(!i)p.pots++}
+ else if(run.f===1)run.art=i;
+ else run.charm=i;
+ run.f++;room()
+}
+
+
+function drawEnemy(e){
+ let {x,y,r,t}=e,b=sin(e.z*6)*2;
+ circle(x,y+r*.78,r+2,'#020a18a8',0,.35);
+ g.save();
+ if(e.spawn>0){circle(x,y,r+e.spawn*25,'#e8a7fd',1,.48);g.globalAlpha=1-e.spawn}
+ if(e.flash>0)g.filter='brightness(220%)';
+ if(t===1){
+ y+=sin(e.z*9)*4-6;
+ for(let d of [-1,1]){
+ g.save();g.translate(x+d*8,y);g.scale(d,1);g.rotate(sin(e.z*16)*.51);sprite('wing',9,-4,1.8,true);g.restore()}
+ }
+ if(e.elite){glow(x,y,42,'#ffa53188');star(x,y-e.r-17,6,gold)}
+ if(t===4){
+ for(let dir of [-1,1]){
+ g.save();g.translate(x+dir*24,y-14);g.scale(dir,1);g.rotate(sin(time*4)*.12);
+ sprite('wing',29,-3,6,true,{p:'#a3316c',P:'#461e45',v:gold});g.restore()
+ }
+ glow(x,y,79,'#db3c8155');sprite('crown',x,y-52+b,3);
+ sprite('brute',x,y-4+b,4,false,{l:'#fcc3ff',s:'#ab63ba',S:'#4f275f',r:'#ff2050',g:'#ffaf58'});
+ }else sprite(['bud','bat','mage','brute'][t],x,y-4+b,t===3?2.5:2.12);
+ g.restore();
+ if(e.hp<e.max&&t!==4){let Y=y-r-14;rect(x-17,Y,34,5,ink);rect(x-16,Y+1,32*max(0,e.hp/e.max),3,red)}
+}
+function fox(){
+ let {x,y,face,walk}=p,m=p.moving?sin(walk):0,b=abs(m)*3+sin(time*4)*1.1;
+ circle(x,y+13,19,'#020b1b99',0,.34);
+ glow(x,y,44,'#45f7d42f');
+ g.save();g.translate(round(x),round(y));if(p.inv>0&&sin(time*42)>.25)g.globalAlpha=.56;
+ g.scale(face,1);
+ sprite('tail',-18,1-b+sin(time*7)*3,2.12);
+ for(let j of [-1,1]){let Y=8+abs(m)*2+j*m*4;rect(j*7-4,Y,10,7,colors.k);rect(j*7-2,Y,6,5,'#905038')}
+ path([[-6,-5-b],[-26,-2-b],[-34,sin(time*9)*4],[-25,5-b],[-5,0]],colors.T);
+ sprite('fox',0,-7-b,2.15);
+ g.restore();
+ g.save();g.translate(x,y+2-b);
+ let rot=p.anim?p.ang+(p.combo===2?0:(.085-p.anim)*9):face<0?PI-.28:.28;
+ g.rotate(rot);if(!p.anim&&face<0)g.scale(1,-1);
+ g.translate(p.anim?31:22,0);g.rotate(run.w===1?0:p.anim?.78:.02);sprite(weapons[run.w][0],0,0,2.1);g.restore();
+ if(p.shield)for(let j=0;j<p.shield;j++){let a=time*3+j*PI;diamond(x+cos(a)*32,y+sin(a)*18,5,mint);diamond(x+cos(a)*32,y+sin(a)*18,3,ink)}
+ if(p.dash>0)circle(x,y,25,mint,1.5);
+}
+function warning(e){
+ if(e.mode==='wind'){
+ g.save();g.translate(e.x,e.y);g.rotate(e.aim);
+ let w=e.t===4?299:201;rect(0,-e.r,w,2*e.r,'#f2385744');for(let j of [-1,1])line(0,j*e.r,w,j*e.r,red,1.5);
+ for(let i=39;i<w;i+=43)path([[i,-7],[i+7,0],[i,7]],red,2);g.restore()
+ }
+ if(e.mode==='bite'||e.mode==='nova'){
+ let r=e.mode==='bite'?e.r+32:68;circle(e.x,e.y,r,'#f44f6338');circle(e.x,e.y,r,red,1.6);circle(e.x,e.y,r*(1-e.action/(e.mode==='bite'?.37:.72)),'#ff576338')
+ }
+ if(e.mode==='cast')for(let i of [-1,0,1]){let a=e.aim+i*.25;line(e.x,e.y,e.x+cos(a)*102,e.y+sin(a)*102,'#ff9a93a5',1.5)}
+ if(['wind','bite','cast','nova'].includes(e.mode))text('!',e.x,e.y-e.r-(e.t===4?49:19),21,red,'center',900,font,3)
+}
+function paintFX(){
+ for(let s of shots){
+ let c=s.kind==='foe'?red:s.kind==='orb'?lilac:gold;
+ glow(s.x,s.y,21,c+'9a');
+ if(s.kind==='arrow'&&s.r>10){g.save();g.translate(s.x,s.y);g.rotate(s.a);path([[-10,-27],[8,0],[-10,27],[-4,0]],mint);g.restore()}
+ else if(s.kind==='arrow'){let {x,y,a}=s;g.save();g.translate(x,y);g.rotate(a);rect(-28,-1,26,2,gold);path([[-7,-5],[4,0],[-7,5]],cream);g.restore()}
+ else{circle(s.x,s.y,s.r+1,c);circle(s.x,s.y,s.r-1,s.kind==='foe'?'#e12956':'#9c64ee');circle(s.x-1,s.y-1,s.r*.54,'#fff5dc')}
+ }
+ for(let o of slashes){
+ g.save();let q=o.t/o.max;g.globalAlpha=q;
+ if(o.line)path([[o.x,o.y],[(o.x+o.X)/2+12,(o.y+o.Y)/2-10],[(o.x+o.X)/2-11,(o.y+o.Y)/2+4],[o.X,o.Y]],gold,4);
+ else{
+ g.translate(o.x,o.y);g.rotate(o.a);let r=o.r*(1-.26*q);
+ for(let j=0;j<3;j++){
+ g.beginPath();g.arc(0,0,r-j*6,-o.half,o.half);g.lineWidth=j===0?3:7;g.strokeStyle=[cream,o.col,o.col+'55'][j];g.stroke()}
+ g.lineTo(0,0);g.fillStyle=o.col+'31';g.fill()
+ }
+ g.restore()
+ }
+ for(let o of particles){g.globalAlpha=min(1,o.t*5);rect(o.x,o.y,o.r,o.r,o.col)}g.globalAlpha=1;
+ for(let o of words){g.globalAlpha=min(1,o.t*5);text(o.s,o.x,o.y,o.z,o.col,'center',850,font,3)}g.globalAlpha=1
+}
+function motes(menu=false){
+ g.save();
+ for(let i=0;i<(menu?76:36);i++){
+ let x=(i*153.789+sin(time*.63+i)*15+25)%960,y=540-((i*391.21+time*(6+i%9))%540);
+ g.globalAlpha=.47+.43*sin(i*21+time*1.7);let c=i%5?gold:mint;
+ if(i%3===0){glow(x,y,10,c+'80');star(x,y,2.9,c)}else rect(x,y,1.8,1.8,c)
+ }g.restore()
+}
+let floorCache,cacheNumber=-1;
+function stage(){
+ g.save();
+ if(shake&&meta.shake)g.translate(rand(-shake,shake),rand(-shake,shake));
+ if(cacheNumber!==run.f){
+ floorCache=document.createElement('canvas');floorCache.width=1672;floorCache.height=941;
+ let bg=floorCache.getContext('2d');cacheNumber=run.f;
+ bg.filter=['none','hue-rotate(30deg)','hue-rotate(74deg)','hue-rotate(-36deg)','hue-rotate(114deg)','hue-rotate(145deg) saturate(1.3)'][run.f];
+ bg.drawImage(arena,0,0,1672,941)}g.drawImage(floorCache,0,0,960,540);motes();
+ for(let h of hazards){
+ let c=h.friendly?lilac:red;circle(h.x,h.y,h.r,c+'3d');circle(h.x,h.y,h.r,c,2);circle(h.x,h.y,h.r*(1-h.t/h.max),c+'66');star(h.x,h.y,10,c)
+ }
+ enemies.forEach(warning);
+ for(let e of [...enemies,p].sort((a,b)=>a.y-b.y))if(e===p)fox();else drawEnemy(e);
+ paintFX();g.restore();
+ if(p.inv>.64&&run.timer>1.4){let a=g.createRadialGradient(480,270,193,480,270,527);a.addColorStop(0,'#cc123300');a.addColorStop(1,'#ec234855');rect(0,0,960,540,a)}
+ if(screen==='play')hud()
+}
+function hud(){
+ panel(14,12,232,49);sprite('heart',39,36,2.45);rect(64,23,166,13,'#391d34');rect(64,23,166*p.hp/stats.hp,13,'#ea4967');rect(64,23,166*p.hp/stats.hp,3,'#ff9a90');
+ text(p.hp+' / '+stats.hp,65,47,12,cream,'left',800);sprite('coin',179,47,1.35);text(run.coins,192,47,12,gold,'left');
+ if(run.f===5){
+ let e=enemies.find(e=>e.t===4);
+ if(e){panel(307,12,346,51);text('蝕月王  ・  赫冕',480,29,15,gold);rect(321,44,318,8,'#401c38');rect(321,44,318*e.hp/e.max,8,'#f15679')}
+ }else{panel(364,12,232,41);text('0'+(run.f+1)+'   '+rooms[run.f],381,32,15,gold,'left');text((run.hard?'密道  ':'波次  ')+run.wave+' / '+run.set.length,579,32,12,cream,'right')}
+ button(754,13,99,36,'背包  B',()=>openBag('play'),false,13);
+ button(861,13,85,36,'暫停 Ⅱ',()=>change('pause'),false,13);
+ let labels=[['J',weapons[run.w][1],p.atk,stats.delay],['K',weapons[run.w][4],p.cd,stats.cd],['空白','閃避',p.dc,stats.dash],['Q','藥水 × '+p.pots,0,1]];
+ labels.forEach(([k,name,cd,total],i)=>{
+ let x=216+133*i;panel(x,493,126,37,'#09142bf5',cd?'#566279':'#a19067');
+ rect(x+7,501,33,21,cd?'#34374c':'#244258');text(k,x+23,511,12,cd?muted:mint);
+ text(cd>.36&&i?cd.toFixed(1)+' s':name,x+81,511,13,cd?muted:cream);
+ if(cd)rect(x+6,526,114*clamp(1-cd/total,0,1),2,mint)
+ });
+ if(run.f===0&&run.timer<6){text('WASD 移動　按住 J 自動瞄準攻擊　空白鍵閃避',480,466,13,cream,'center',700,font,4)}
+}
+
+
+function home(){
+ let x=237;
+ g.save();g.shadowColor='#010514';g.shadowBlur=18;g.shadowOffsetY=6;
+ let fill=g.createLinearGradient(0,126,0,211);fill.addColorStop(0,'#fffbea');fill.addColorStop(.53,'#fff0c6');fill.addColorStop(1,'#e0a052');
+ text('月痕之塔',x,167,80,fill,'center',900,serif);
+ g.restore();
+ ornament(x,95,83);text('M O O N S C A R',x,233,18,gold,'center',600,'Georgia,serif');
+ button(117,289,240,47,'開 始 遠 征',()=>change('choose'),true,18);
+ button(117,350,240,41,'星 火 祝 福',()=>change('meta'));
+ button(117,405,240,41,'操 作 指 南',()=>{helpFrom='title';change('guide')});
+ button(784,20,72,33,meta.mute?'靜音':'音效 開',toggle,false,12);
+ button(866,20,73,33,'全螢幕',full,false,12);
+ if(meta.best)text('最深層數  '+meta.best+'    ◆    通關  '+meta.wins+'    ◆    星火  '+meta.stars,x,485,12,muted);
+ if(!saved)text('此瀏覽器無法保留進度',x,511,12,red)
+}
+function card(i,icon,name,tag,l1,l2,l3,c,cb){
+ let x=110+i*255,y=155,w=230,h=265,b=hit(x,y,w,h);buttons.push({x,y,w,h,action:cb});
+ if(b)y-=5;
+ panel(x,y,w,h,b?'#152d43':'#0b192ef7',b?gold:'#6b7583',10);
+ panel(x+5,y+5,w-10,h-10,'#0000',b?'#987647':'#233a53',7);
+ let X=x+w/2;
+ glow(X,y+63,66,c+'42');diamond(X,y+61,44,c+'55',1);sprite(icon,X,y+62,4.3);
+ text(name,X,y+130,23,c,'center',900,serif);text(tag,X,y+166,14,cream);
+ text(l1,X,y+191,13,muted);
+ if(l2)text(l2,X,y+221,14,gold);
+ text(l3,X,y+242,12,cream);
+ diamond(x+17,y+17,3,c);diamond(x+w-17,y+17,3,c)
+}
+function selectWeapon(){
+ head('選 擇 武 器','穿過六層遺跡，擊敗蝕月王，奪回塔頂的月光。');
+ weapons.forEach(([icon,n,a,b,d,e,,,,c],i)=>card(i,icon,n,a,b,'K  ·  '+d,e,c,()=>start(i)));
+ button(392,455,176,40,'返回主畫面',()=>change('title'));
+}
+function chooseLoot(){
+ head('第 '+(run.f+1)+' 層淨空',(run.hard?'密道獎勵 ＋3 星火　':'')+'選一件遺物放進背包，或放棄獎勵回復生命。');
+ loot.forEach((k,i)=>{let [icon,n,desc,v,u,c]=relic[k];card(i,icon,n,desc+v+u,k===5?'強化上、下、左、右四格':'放在石板旁可提高效果',null,'取得遺物   '+(i+1),c,()=>reward(k))});
+ button(146,457,206,41,'重抽  25 金  /  持有 '+run.coins,()=>{if(run.coins<25)return msg('金幣不足');run.coins-=25;roll()},false,13);
+ button(376,457,208,41,'查看背包  B',()=>openBag('loot'));
+ button(609,457,204,41,'休息   +40 生命',()=>{if(p.hp===stats.hp)return msg('生命已滿，可以選擇遺物');reward(-1)});
+}
+function bag(){
+ head('遺 物 背 包','拖曳或依序點擊兩格來交換位置。金色石板能強化上下左右的遺物。');
+ panel(102,149,366,288);panel(488,149,368,288);
+ let hover=-1;
+ for(let i=0;i<12;i++){
+ let x=126+i%4*81,y=172+floor(i/4)*82,k=run.bag[i],b=hit(x,y,74,74);if(b)hover=i;
+ buttons.push({x,y,w:74,h:74,slot:i,action:()=>{if(sel<0){if(k!=null)sel=i}else swap(sel,i)}});
+ let enhanced=run.bag.some((v,j)=>v===5&&adjacent(i,j));
+ panel(x,y,74,74,k===5?'#43362b':enhanced?'#13383d':'#122339',b||sel===i?cream:k===5?gold:enhanced?'#48b9aa':'#36506a');
+ if(sel===i)panel(x+3,y+3,68,68,'#fff1',gold);
+ if(k!=null){sprite(relic[k][0],x+37,y+34,3.2);if(power(i)>1)text('×'+power(i),x+63,y+62,11,mint,'right')}
+ else if(enhanced)star(x+37,y+37,8,'#46817f')
+ }
+ let h=hover>=0&&run.bag[hover]!=null?hover:sel>=0?sel:run.bag.findIndex(v=>v===5);
+ let k=run.bag[h],[icon,name,desc,v,u,c]=relic[k];
+ sprite(icon,537,197,3.2);text(name,576,181,19,c,'left',800);text(desc+v*power(h)+u,576,211,14,cream,'left');
+ text(k===5?'多塊石板的加成可以累計，石板彼此不強化。':power(h)>1?'月光加成生效中，移開會失去加成。':'移到綠色格子來提高效果。',514,247,13,muted,'left');
+ line(514,270,830,270,'#334660');
+ [['生命',p.hp+' / '+stats.hp],['攻擊力',round(stats.dmg)],['暴擊率',round(stats.crit*100)+'%'],['攻速',(1/stats.delay).toFixed(1)+' 次／秒'],['技能冷卻',stats.cd.toFixed(1)+' 秒'],['移速',round(stats.speed)]].forEach(([s,v],i)=>{
+ let x=514+(i%2)*167,y=303+floor(i/2)*44;text(s,x,y,13,muted,'left');text(v,x+144,y,14,cream,'right')
+ });
+ button(354,462,252,43,bagFrom==='next'?(run.f===4?'前往蝕月祭壇':run.f%2?'前往月光鍛爐':'選擇路線'):'返回',closeBag,true);
+ if(run.art>=0){text(gifts[run.w][run.art][1]+(run.charm>=0?'　◆　'+gifts[3][run.charm][1]:''),752,484,15,gold)}
+ if(drag>=0&&run.bag[drag]!=null)sprite(relic[run.bag[drag]][0],mouse.x,mouse.y,3.3)
+}
+function blessing(){
+ head('星 火 祝 福','遠征結束時取得星火，祝福會永久保留。　持有星火  '+meta.stars);
+ ['星月護符','黎明鋒刃','旅行藥箱'].forEach((n,i)=>{
+ let y=153+i*94,k=meta.level[i],cost=2+k*2,cap=i===2?2:5;
+ panel(176,y,608,78);sprite(['heart','sword','vial'][i],224,y+38,3);
+ text(n,268,y+26,17,cream,'left');text(['每級增加 10 點初始生命','每級增加 5% 攻擊力','每級多帶一瓶藥水'][i],268,y+53,13,muted,'left');
+ text(k+' / '+cap,542,y+39,15,mint);
+ button(604,y+19,158,39,k>=cap?'已滿級':'祈願   '+cost+' 星火',()=>{if(k>=cap)return;if(meta.stars<cost)return msg('星火不足，完成遠征可獲得星火');meta.stars-=cost;meta.level[i]++;save();fx(550,1100,.32)},k<cap&&meta.stars>=cost,14)
+ });
+ button(383,455,194,40,'返回主畫面',()=>change('title'))
+}
+function guide(){
+ head('操 作 指 南','消滅每層的守衛，留意地面的紅色預警，在攻擊落下前閃開。');
+ panel(168,150,624,273);
+ [['W A S D  ／  方向鍵','移動'],['J  ／  滑鼠左鍵','按住連續攻擊。J 自動瞄準，滑鼠指定方向。'],['K  ／  滑鼠右鍵','施放武器技能，短暫無敵。'],['空白鍵  ／  Shift','朝移動方向閃避，可穿過攻擊。'],['Q','喝藥水，回復 45 點生命。'],['B  ／  Tab','整理背包。開啟時戰鬥暫停。'],['Esc  ／  M  ／  F','暫停或返回  ／  音效開關  ／  全螢幕']].forEach(([a,b],i)=>{text(a,203,182+i*35,14,gold,'left');text(b,387,182+i*35,14,cream,'left')});
+ button(390,455,180,41,'返回',()=>change(helpFrom),true)
+}
+function pauseMenu(){
+ head('暫 停','第 '+(run.f+1)+' 層　・　'+rooms[run.f]);
+ button(355,153,250,44,'繼續遠征',()=>change('play'),true);
+ button(355,210,250,40,'遺物背包',()=>openBag('pause'));
+ button(355,263,250,40,'操作指南',()=>{helpFrom='pause';change('guide')});
+ button(355,316,119,40,meta.mute?'音效 關':'音效 開',toggle);
+ button(486,316,119,40,meta.shake?'震動 開':'震動 關',()=>{meta.shake=!meta.shake;save()});
+ button(355,394,250,40,'放棄本次遠征',()=>change('confirm'))
+}
+function confirmExit(){
+ panel(255,160,450,216);text('要放棄遠征嗎？',480,215,25,gold);text('本局的遺物與金幣會消失，也不會取得星火。',480,257,14,muted);
+ button(308,302,157,40,'繼續遠征',()=>change('play'),true);button(496,302,157,40,'放棄',()=>change('title'))
+}
+function end(){
+ head(won?'月 光 歸 來':'遠 征 結 束',won?'蝕月王已倒下。月光穿過塔頂，重新照亮林中的小徑。':'星火會照亮下一次的旅途。');
+ panel(240,158,480,236);glow(480,215,65,'#ffce7940');sprite(won?'crown':'fire',480,215,4);
+ text('獲得  '+run.stars+'  星火',480,271,21,gold);
+ let s=floor(run.elapsed);text('第 '+(run.f+1)+' 層     ・     擊敗 '+run.kills+' 隻     ・     '+floor(s/60)+' 分 '+s%60+' 秒',480,323,15,cream);
+ text('累積星火 '+meta.stars+'　　通關 '+meta.wins+' 次',480,360,14,muted);
+ button(262,430,205,45,'再次遠征',()=>change('choose'),true);
+ button(492,430,205,45,'返回主畫面',()=>change('title'))
+}
+function draw(){
+ buttons=[];g.setTransform(2,0,0,2,0,0);rect(0,0,960,540,'#030c1b');
+ let level=['play','route','pause','loot','bag','end','confirm'].includes(screen)||screen==='guide'&&helpFrom==='pause';
+ if(level)stage();else{g.drawImage(title,0,0,960,540);motes(true)}
+ if(screen!=='play'&&screen!=='title')rect(0,0,960,540,'#030d21d6');
+ let fn={title:home,choose:selectWeapon,bag,route,loot:chooseLoot,pause:pauseMenu,meta:blessing,guide,end,confirm:confirmExit}[screen];if(fn)fn();
+ if(nt>0){panel(294,7,372,43,'#301e29',gold);text(notice,480,28,14,cream)}
+ C.style.cursor=buttons.some(b=>inside(b))?'pointer':screen==='play'?'crosshair':'default'
+}
+
+
+function inside(b){return mouse.x>=b.x&&mouse.x<b.x+b.w&&mouse.y>=b.y&&mouse.y<b.y+b.h}
+function point(e){let r=C.getBoundingClientRect();mouse.x=(e.clientX-r.left)*960/r.width;mouse.y=(e.clientY-r.top)*540/r.height;focus=-1}
+function click(b){if(!b)return;fx(468,623,.07,.027);b.action();draw()}
+C.onpointermove=point;
+C.oncontextmenu=e=>e.preventDefault();
+C.onpointerdown=e=>{
+ e.preventDefault();unlock();point(e);C.setPointerCapture(e.pointerId);let b=buttons.find(inside);
+ if(b){if(b.slot!==undefined)drag=b.slot;else click(b);return}
+ if(screen==='play'){if(e.button===0){held=true;if(!p.atk&&!p.dash)attack()}if(e.button===2)skill()}
+};
+C.onpointerup=e=>{point(e);held=false;if(drag>=0){let b=buttons.find(inside);if(b&&b.slot!==undefined){if(drag!==b.slot)swap(drag,b.slot);else click(b)}drag=-1}};
+C.onpointercancel=()=>{held=false;drag=-1};
+function pauseBlur(){keys={};held=false;drag=-1;if(screen==='play')change('pause')}
+window.onblur=pauseBlur;
+document.onvisibilitychange=()=>{if(document.hidden){pauseBlur();track.pause()}else if(!meta.mute&&ctx)unlock()};
+window.onkeyup=e=>keys[e.code]=false;
+window.onkeydown=e=>{
+ let k=e.code;if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(['Tab','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(k))e.preventDefault();
+ if(e.repeat)return;unlock();keys[k]=true;
+ if(k==='KeyM')return toggle();if(k==='KeyF')return full();
+ if(k==='Escape'){
+ if(screen==='play')change('pause');else if(screen==='pause')change('play');else if(screen==='bag')closeBag();else if(screen==='guide')change(helpFrom);else if(screen==='confirm')change('pause');else if(['end','choose','meta'].includes(screen))change('title');return
+ }
+ if(k==='KeyB'||k==='Tab'){if(screen==='bag')closeBag();else if(['play','loot','pause','route'].includes(screen))openBag(screen);return}
+ if(screen==='play'){
+ if(k==='Space'||k.startsWith('Shift'))dodge();
+ if(k==='KeyJ'&&!p.atk&&!p.dash)attack();
+ if(k==='KeyK')skill();if(k==='KeyQ')potion();return
+ }
+ if(screen==='route'&&/^Digit[12]$/.test(k))return click(buttons[+k.at(-1)-1]);
+ if(['choose','loot'].includes(screen)&&/^Digit[123]$/.test(k))return click(buttons[+k.at(-1)-1]);
+ if(k==='Enter'||k==='Space')return click(buttons[focus<0?screen==='bag'?12:0:focus]);
+ if(k.startsWith('Arrow')){let n=buttons.length,step=(screen==='bag'&&(k==='ArrowDown'||k==='ArrowUp'))?4:1;
+ focus=focus<0?0:(focus+(['ArrowUp','ArrowLeft'].includes(k)?-step:step)+n)%n;fx(287,389,.055)}
+};
+let last=0;
+function loop(t){let d=min(.06,(t-last)/1000);last=t;while(d>0){let slice=min(d,1/90);advance(slice);d-=slice}draw();requestAnimationFrame(loop)}
+Promise.all([title.decode(),arena.decode()]).then(()=>requestAnimationFrame(loop));
