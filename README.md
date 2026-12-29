@@ -8,6 +8,33 @@
 
 ## 玩法
 
+### v0.6 裂隙試煉
+
+在主畫面右下角進入「裂隙試煉」。可直接選第 1 至 10 關，數字鍵 0 對應第 10 關。預設為進階難度。主畫面右上方或試煉地圖下方可切換煉獄。難度會影響所有模式。煉獄的敵人、彈幕與追擊速度更快，傷害提高，部分起始護盾減少。
+
+原地停留容易招來落點追擊。按空白鍵或 Shift 閃避，在移動中穿過攻擊會觸發**完美閃避**，使武器技能剩餘冷卻縮短 1.25 秒，並更快恢復閃避。每次閃避最多觸發一次。
+
+- **十關連破** 從第一關打到底，保留生命、藥水與刻印。過關回復 18 點生命，再選一枚刻印。戰敗、退出或重整會結束本次連破，已完成的關卡評級會保留。
+- **每日三試** 依裝置日期輪換兩關與一場頭目戰，附帶雷雨、孤軍、逆風或灼血規則。首度完成當日挑戰額外獲得進階 8 或煉獄 16 星火，兩種難度分別記錄。
+- **個人紀錄** 各難度分別記錄單關最快時間、最高評級和連破紀錄。限時內受傷不超過一次可得 S，其他通關成績按受傷次數評為 A 或 B。提高評級只領星火差額。
+- **旅人衣櫥** 通過三個不同試煉解鎖紫電，五個不同試煉達 S 級解鎖琥珀，煉獄十關連破解鎖霜凰。造型為純外觀。
+
+| 沙時計神殿 | 過關訣竅 |
+| --- | --- |
+| 01 流沙避難 | 跟著青色結界撐過 26 秒，離開太久會受傷。 |
+| 02 銅砂哨塔 | 砲塔開火前會顯示射線，側移並摧毀四座塔。 |
+| 03 落雷封印 | 站在金色封印上定位落雷，紫圈出現後立刻離開。 |
+| 04 逆時迴廊 | 躲開旋轉指針，迎著星砂的移動方向收集六枚。 |
+| 05 暮鐘王座 | 指針會逆轉，沙暴會落在你先前停留的位置。 |
+
+| 雷雲天宮 | 過關訣竅 |
+| --- | --- |
+| 06 雷誓雙衛 | 先壓低兩名守衛的生命。第一名倒下後七秒內必須擊倒另一名。 |
+| 07 浮空祭壇 | 跟隨三個風印，各蓄能兩秒。 |
+| 08 穿雷試煉 | 朝紫色雷牆正面閃避，累積五次完美閃避。 |
+| 09 鎖天之獄 | 先破壞連接獄卒的兩座供能塔。 |
+| 10 萬雷之巔 | 雷凰重生後會同時施放旋轉指針與雷牆，留好閃避。 |
+
 ### v0.5 潮汐群島
 
 從主畫面選「潮汐群島」。按 1 至 8 選已解鎖的關卡，或在航線圖按 Enter 前往下一關。選武器後立即出發。每關獨立補給，通關可解鎖下一關。
@@ -74,12 +101,21 @@
 - index.html 提供畫布，game.js 包含全部遊戲邏輯與像素角色。無需額外安裝套件。
 - weapons 和 relic 控制武器、遺物的基礎數值，boost 計算相鄰格加成，gifts 和 takeRoute 處理鍛爐及分岔。
 - waves 的每個字串是一波怪物，0 是芽怪，1 是蝙蝠，2 是法師，3 是重甲守衛，4 是頭目，5 是晶眼，6 是火靈。enemy 設定生命與移動速度，act 和 bossPattern 控制行為，objective 控制過關條件和增援。
-- maps 和 colors 定義像素圖案與色票。title.webp 是標題插圖，arena.webp、ice.webp、forge.webp、tide.webp、shrine.webp 是五個區域的場景，theme.mp3 是配樂。
+- maps 和 colors 定義像素圖案與色票。title.webp 是標題插圖，arena.webp、ice.webp、forge.webp、tide.webp、shrine.webp、sand.webp、storm.webp 是七個區域的場景，theme.mp3 是配樂。
 - 修改後可在解壓縮目錄執行 python pack.py 產生可獨立開啟的 Moonscar.html。此步驟僅需 Python 3。
 
 ## 素材紀錄
 
-標題插圖和五張場景使用 ImageGen 生成。天穹星臺、角色、怪物、武器、遺物與戰鬥特效由遊戲程式繪製。配樂由 Sound 生成後轉為 MP3，按鍵與命中音效使用 Web Audio 即時合成。
+標題插圖和七張場景使用 ImageGen 生成。天穹星臺、角色、怪物、武器、遺物與戰鬥特效由遊戲程式繪製。配樂由 Sound 生成後轉為 MP3，按鍵與命中音效使用 Web Audio 即時合成。
+
+<details>
+<summary>裂隙試煉場景生成提示詞</summary>
+
+Wide landscape 16:9. High quality polished hand-crafted 16-bit PIXEL ART game background asset for a top down action JRPG. A single completely EMPTY huge rectangular combat arena seen from high overhead, traditional orthographic top down RPG view, straight grid axes, no perspective, no horizon. Centered composition. Crucially the flat walkable EMPTY FLOOR spans 90 percent of image width and 80 percent of height, a huge clear rectangle. Sunset over an ancient clockwork temple half buried in a desert. The huge flat rectangular floor is medium-dark burnt umber stone tiles with subtle sandy grit and a very faint giant ancient clock with 12 tick marks and a stylized hourglass engraved in its center, very low contrast and with no numerals. Only on the thin perimeter: ornate ticking golden gears, giant brass hourglasses with luminous sand, turquoise gemstones set in sandstone braziers. Golden dunes, tiny cacti and scrolls. A bronze arched gate at center top. Rust, golden amber and turquoise. Bright richly colored pixel clusters at extreme edges, moody lighting. Keep floor open, simple and dark enough for bright characters to be added later. No obstacles on floor. No characters, no creatures, NO user interface, no icons, no lettering, text, HUD or borders.
+
+Wide landscape 16:9. High quality polished hand-crafted 16-bit PIXEL ART game background asset for a top down action JRPG. A single completely EMPTY huge rectangular combat arena seen from high overhead, traditional orthographic top down RPG view, straight grid axes, no perspective, no horizon. Centered composition. Crucially the flat walkable EMPTY FLOOR spans 90 percent of image width and 80 percent of height, a huge clear rectangle. A floating storm citadel in the clouds at midnight, palace of the thunder phoenix. Very flat unobstructed rectangular muted dark blue-violet obsidian tiled floor with an extremely faint central circular engraved phoenix seal, very low contrast. Only on the thin perimeter: luminous violet thunder clouds far below, teal lightning bolts, ornate ivory and gold Greco-Roman marble parapets, dark blue hanging banners with golden feathers, ancient columns topped with lilac crystals, symmetrical brasiers burning cool blue flames, sparse patches of tiny electric violet flowers, an arch with golden wings at top center. Beautiful rich twilight colors. Bright richly colored pixel clusters at extreme edges, moody lighting. Keep floor open, simple and dark enough for bright characters to be added later. No obstacles on floor. No characters, no creatures, NO user interface, no icons, no lettering, text, HUD or borders.
+
+</details>
 
 <details>
 <summary>潮汐群島場景生成提示詞</summary>

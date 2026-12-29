@@ -3,7 +3,8 @@
 const C=document.querySelector('canvas'),g=C.getContext('2d'),PI=Math.PI,T=PI*2,
 {sin,cos,atan2,hypot,max,min,abs,round,floor,random}=Math,rand=(a,b)=>a+random()*(b-a),pick=a=>a[floor(random()*a.length)],clamp=(x,a,b)=>max(a,min(b,x)),dist=(a,b)=>hypot(a.x-b.x,a.y-b.y),aim=(a,b)=>atan2(b.y-a.y,b.x-a.x);
 const cream='#fff4d9',gold='#ffcf74',mint='#83f8de',red='#ff7886',lilac='#d6a7ff',muted='#a3bed0',ink='#081527',font='"Noto Sans TC","Microsoft JhengHei",sans-serif',serif='"Noto Serif TC","PMingLiU",serif';
-let title=new Image,arena=new Image,ice=new Image,forge=new Image,tide=new Image,shrine=new Image;
+let title=new Image,arena=new Image,ice=new Image,forge=new Image,tide=new Image,shrine=new Image,sand=new Image,storm=new Image;
+sand.src='sand.webp';storm.src='storm.webp';
 tide.src='tide.webp';shrine.src='shrine.webp';
 ice.src='ice.webp';forge.src='forge.webp';
 title.src='title.webp';arena.src='arena.webp';
@@ -55,6 +56,28 @@ function head(label,sub){text(label,480,76,32,cream,'center',900,serif);text(sub
 // Pixel sprites are drawn from small indexed patterns. Feet, tails and weapons animate separately.
 const colors={k:'#100f26',o:'#f37b32',O:'#bf4228',a:'#ffb64d',w:'#fff2cb',W:'#ffe0ab',m:mint,t:'#1fc8b5',T:'#117186',b:'#284276',B:'#162447',g:gold,r:'#fb5464',R:'#a52551',p:'#a161db',P:'#563394',v:lilac,s:'#8798b5',S:'#42517b',l:'#cbeaff',G:'#93ec75',h:'#44af75',H:'#237067'};
 const maps={
+ phoenix:[
+ '......k...k...k......',
+ '.....kgk.kgk.kgk.....',
+ '.....kvgkgwgkgvk.....',
+ '..kk.kPvvgwgvvPk.kk..',
+ '..kpkPppvlglvppPkpk..',
+ '..kvvvppvvgvvppvvvk..',
+ '...kklvPppgppPvlkk...',
+ '...kPkkkPvgvPkkkPk...',
+ '....kPgkkPvPkkgPk....',
+ '....kvwggkgkggwvk....',
+ '.....kvllkgkllvk.....',
+ '.....kPvlkgklvPk.....',
+ '....kppvllkllvppk....',
+ '...kppPlggggglPppk...',
+ '...kkPklgmwmglkPkk...',
+ '....kkklgmmmglkkk....',
+ '......kvlgtglvk......',
+ '.......kvlglvk.......',
+ '........kvvvk........',
+ '.........kvk.........',
+ '..........k..........'],
  queen:[
  '...k.....k.....k...',
  '..klk...kmk...klk..',
@@ -186,6 +209,9 @@ function boost(){
   let l=run.perks;a[0]+=20*l[3];a[3]+=20*l[4];a[1]+=12*l[5];a[8]+=4*l[5];
   a[7]+=10*l[6];a[6]+=l[8];a[2]+=9*l[9];a[9]+=20*l[9]
  }
+ if(run.bless){
+  let k=run.bless;a[0]+=20*k[0];a[1]+=15*k[4];a[8]+=5*k[4];a[7]+=12*k[5]
+ }
  let hp=100+meta.level[0]*10+a[3];
  stats={hp,dmg:weapons[run.w][6]*(1+meta.level[1]*.05+a[0]*.01+run.boon.filter(i=>i===0).length*.22),delay:weapons[run.w][7]/(1+a[1]*.01),crit:min(1,.1+a[2]*.01),zap:a[4]/100,heal:a[6],cd:weapons[run.w][8]*max(.35,1-a[7]/100),speed:163*(1+a[8]/100),dash:.95/(1+a[8]/100),mult:1.8+a[9]/100};
  if(run.pact===1)stats.dash*=.7;
@@ -195,8 +221,8 @@ function boost(){
 
 const rooms=['苔光庭院','徘徊石廊','暮色迴廊','星落花園','寂靜王庭','蝕月祭壇','琉璃冰湖','霜雪長橋','冰鏡神殿','熾鐵工坊','流火深井','焚星熔爐','天穹星臺'];
 const waves=[['0000','0010'],['00110','02011'],['00101'],['102210','300321'],['13021'],['4'],['51015'],['155203','315251','35135'],['4'],['61063'],['61325'],['4'],['4']];
-const bosses={5:'蝕月王  ・  赫冕',8:'冰鏡巫后  ・  凜華',11:'焚星巨像  ・  燼鐵',12:'觀星者  ・  朔瞳',16:'巨鉗領主  ・  銅錨',20:'九尾祭司  ・  丹霞'};
-const modes=['十二層遠征','冰湖遠征','頭目連戰','無盡遠征','潮汐群島'];
+const bosses={5:'蝕月王  ・  赫冕',8:'冰鏡巫后  ・  凜華',11:'焚星巨像  ・  燼鐵',12:'觀星者  ・  朔瞳',16:'巨鉗領主  ・  銅錨',20:'九尾祭司  ・  丹霞',25:'沙時計守衛  ・  晝砂',30:'萬雷之凰  ・  鳴霄'};
+const modes=['十二層遠征','冰湖遠征','頭目連戰','無盡遠征','潮汐群島','裂隙試煉'];
 let mode=0;
 // The endless expedition stores its depth separately from the arena artwork index.
 const trials={
@@ -746,31 +772,498 @@ function islandHud(){
  text('L　'+(v.cd?v.cd.toFixed(1)+' 秒':'回潮反彈'),818,511,14,v.cd?muted:mint);
  if(run.timer<4)text(islands[port][2],480,467,14,cream,'center',700,font,4)
 }
+// Pressure and counterplay are shared across all modes.
+const difficulty=()=>meta.inferno?'煉獄':'進階';
+function flipDifficulty(){
+ meta.inferno=!meta.inferno;save();
+ msg(meta.inferno?'煉獄　◆　敵方加速、連續追擊、減少護盾':'進階　◆　敵人會追擊原地停留的玩家')
+}
+function pressure(dt){
+ if(run.wait)return;
+ let m=run.threat;
+ if(dist(p,m)>83){m.x=p.x;m.y=p.y;m.still=0}
+ m.still+=dt;
+ if((m.cd-=dt)>0||run.timer<2)return;
+ const high=meta.inferno,chief=!!bosses[run.f],idle=m.still>1.45;
+ if(!idle&&!chief&&!high&&run.mode!==5){m.cd=.5;return}
+ let r=high?71:59;
+ danger(p.x,p.y,r,high?.83:.99);
+ if(high||chief){
+  let a=p.moving?move().a:aim(p,hearth);
+  danger(clamp(p.x+cos(a)*115,70,890),clamp(p.y+sin(a)*115,110,466),r-10,1.32)
+ }
+ if(high&&m.turn++%2===0)danger(m.x,m.y,50,1.72);
+ m.cd=high?2.65:chief?3.45:4.2
+}
+function perfect(){
+ if(!p.dash||p.evaded||run.wait)return;
+ p.evaded=true;p.cd=max(0,p.cd-1.25);p.dc=min(p.dc,.52);
+ run.perfects++;burst(p.x,p.y,mint,13,155);
+ word(p.x,p.y-46,'完美閃避',mint,16);fx(668,1540,.14);
+ if(run.mode===5&&run.task==='reflect')run.count++;
+ if(run.bless?.[3]){
+  for(let j=0;j<10;j++)shot(p,T*j/10,520,stats.dmg*run.bless[3],'arrow',8)
+ }
+}
+// Ten independent trials and one continuous climb. Times and grades are per difficulty.
+const riftStages=[
+ ['流沙避難','移動結界','跟緊青色結界撐過 26 秒。離開太久會受傷。','eye','0312',26,'leaf'],
+ ['銅砂哨塔','摧毀砲陣','摧毀四座砲塔。砲口亮起時往側面移動。','guns','311',25,'bolt'],
+ ['落雷封印','借雷破印','站上金色封印引雷，出現紫圈後閃開，炸掉三枚封印。','lure','1502',27,'rune'],
+ ['逆時迴廊','旋轉指針','收集六枚移動星砂，閃過紅色指針。','dial','21503',24,'gem'],
+ ['暮鐘王座','沙時計守衛','留意逆轉的指針，避開落在先前位置的沙暴。','clock','4',38,'crown'],
+ ['雷誓雙衛','雙生連結','擊倒一名金冠守衛後，七秒內擊倒另一名，阻止復活。','twins','152',29,'sword'],
+ ['浮空祭壇','喚醒風印','進入移動中的風印，分別蓄能兩秒。進度不會消失。','wind','3152',26,'gem'],
+ ['穿雷試煉','完美閃避','迎著紫色雷牆按空白鍵閃避，成功五次。','reflect','11',25,'bolt'],
+ ['鎖天之獄','破盾追獵','先拆除兩座供能塔，再擊敗金冠獄卒。','chain','152',32,'rune'],
+ ['萬雷之巔','雷凰涅槃','雷凰會浴火重生。躲開雷牆和指針，擊敗兩個階段。','phoenix','4',53,'crown']
+];
+const insigs=[
+ ['sword','碎甲','基礎傷害 +20%','每一擊都生效',gold],
+ ['heart','甘露','回復 55 生命','補充一瓶藥水',red],
+ ['gem','霜甲','每關多一面護盾','最多兩面',mint],
+ ['bolt','驚雷','完美閃避射出十支箭','疊加會提高箭矢傷害',lilac],
+ ['leaf','風切','攻速 +15%，移速 +5%','閃避恢復也會加速',mint],
+ ['staff','星詠','技能冷卻縮短 12%','最多三次',lilac]
+];
+let trial=0,marathon=false,daily=null;
+const contracts=[
+ ['雷雨','每隔四秒出現一排落雷。'],
+ ['孤軍','每關會有額外的蝙蝠與火靈追擊。'],
+ ['逆風','每關都有紫色雷牆，迎著雷牆閃避。'],
+ ['灼血','受傷加重 30%，首關只有一瓶藥水。']
+];
+function todayPlan(now=new Date()){
+ let day=floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
+ // Adjacent calendar days always rotate the first trial and contract.
+ return {day,order:[day%4,5+(day+floor(day/4))%4,((day+floor(day/7))%2?4:9)],rule:(day+floor(day/5))%4}
+}
+function dailyLobby(){
+ let plan=todayPlan(),rec=riftBook().today,rule=contracts[plan.rule];
+ head('每 日 三 試',difficulty()+'　◆　依裝置日期每日輪替　◆　當日首次完成額外獲得 '+(tier()?16:8)+' 星火');
+ panel(154,151,652,242,'#0b192ff5','#86745b');
+ text(rule[0]+'　◆　'+rule[1],480,181,17,gold);
+ plan.order.forEach((id,i)=>{
+  let x=278+i*202,l=riftStages[id];
+  if(i)text('›',x-101,268,25,gold);
+  glow(x,246,39,(id<5?gold:lilac)+'52');sprite(l[6],x,244,3.6);
+  text(l[0],x,294,18,cream);text(l[1],x,324,14,muted)
+ });
+ text(rec?.day===plan.day?'今日最佳 '+rec.time+' 秒　·　可再次挑戰':'三關共用生命與藥水，每次過關可選一枚刻印。',480,364,14,mint);
+ button(243,430,218,44,'開始挑戰',()=>enterTrial(plan.order[0],true,plan),true);
+ button(495,430,218,44,'返回試煉地圖',atlas)
+}
+function nextRift(){return daily?daily.order[run.cleared]:trial+1}
+function contractTick(z,dt){
+ if(!daily||daily.rule===3||(z.contract-=dt)>0)return;
+ if(daily.rule===0){
+  for(let j=-3;j<=3;j++)danger(p.x+j*94,p.y,49,1.08+abs(j)*.11)
+ }else if(daily.rule===1){
+  if(enemies.length<8)spawn('16')
+ }else if(run.task!=='reflect')wall(z);
+ z.contract=daily.rule===1?5.5:4
+}
+function tier(){return +!!meta.inferno}
+function riftBook(){return meta.rifts?.[tier()]||{}}
+function atlas(){mode=5;change('atlas')}
+function enterTrial(i,all=false,plan=null){trial=i;marathon=all;daily=plan;mode=5;change('choose')}
+function atlasMenu(){
+ let book=riftBook();
+ panel(30,21,900,498,'#071328ef','#967555',14);
+ text('裂 隙 試 煉',480,64,30,cream,'center',900,serif);
+ text('單關自由挑戰　◆　通過 '+riftStages.filter((_,i)=>book[i]).length+' / 10　◆　連破紀錄 '+(book.best||0)+' 關'+(book.time?' · '+book.time+' 秒':''),480,104,14,gold);
+ for(let row=0;row<2;row++){
+  let y=132+row*133,img=row?storm:sand,c=row?lilac:gold;
+  for(let j=0;j<5;j++){
+   const i=row*5+j,x=61+j*169,X=x+81,w=161,h=121;
+   let level=riftStages[i],b=hit(x,y,w,h),rec=book[i];
+   buttons.push({x,y,w,h,action:()=>enterTrial(i)});
+   panel(x,y,w,h,b?'#243751':'#0c1c32',b?cream:rec?mint:'#665b74',6);
+   g.save();g.beginPath();g.rect(x+3,y+4,w-6,48);g.clip();
+   g.drawImage(img,x+2,y+4,w-4,89);
+   rect(x+3,y+4,w-6,48,'#07112855');g.restore();
+   text(String(i+1).padStart(2,'0'),x+11,y+23,14,cream,'left',800,font,4);
+   sprite(level[6],X,y+32,2.35);
+   if(rec)text(rec.grade,x+w-12,y+24,17,rec.grade==='S'?gold:mint,'right',900,font,4);
+   text(level[0],X,y+71,17,c);text(rec?(rec.time/10).toFixed(1)+' 秒  ·  '+level[1]:level[1],X,y+99,12,rec?cream:muted)
+  }
+ }
+ let i=focus<0?buttons.findIndex(inside):focus;
+ text(i>=0&&i<10?riftStages[i][2]:'任選一關，或挑戰十關連破。連破會保留生命、藥水和刻印，戰敗即結束。',480,420,14,cream);
+ button(65,454,170,43,'返回主畫面',()=>change('title'));
+ button(249,454,188,43,'難度　'+difficulty()+'　⇄',flipDifficulty);
+ button(451,454,192,43,'每日三試',()=>change('daily'));
+ button(657,454,238,43,'十關連破　·　從頭開始',()=>enterTrial(0,true),true)
+}
+function inscribe(){
+ head('連 破 刻 印','生命 '+p.hp+' / '+stats.hp+'　　藥水 '+p.pots+'　◆　選一項帶入下一關「'+riftStages[nextRift()][0]+'」');
+ run.picks.forEach((id,i)=>{
+  let [icon,name,desc,tag,c]=insigs[id];
+  card(i,icon,name,desc,tag,'已取得 '+run.bless[id]+' 次','選擇　'+(i+1),c,()=>{
+   run.bless[id]++;if(id===1){p.hp=min(stats.hp,p.hp+55);p.pots++}
+   trial=nextRift();run.f=21+trial;boost();room()
+  })
+ })
+}
+function riftEnd(win){
+ const z=run.rf;
+ let t=Math.ceil((z.clear??run.timer)*10-1e-6),grade=z.hits<=1&&t<=riftStages[trial][5]*10?'S':z.hits<=3?'A':'B';
+ meta.rifts??=[{},{}];
+ let b=riftBook(),last=b[trial];
+ if(win){
+  let before=unlockedLooks();
+  const amount={B:2,A:4,S:6};
+  let improved=!last||amount[grade]>amount[last.grade];
+  b[trial]={time:min(t,last?.time??Infinity),grade:improved?grade:last.grade};
+  let gained=(amount[b[trial].grade]-(last?amount[last.grade]:0))*(tier()+1);
+  meta.stars+=gained;run.stars+=gained;
+  if(daily&&run.cleared===3){
+   let first=b.today?.day!==daily.day;
+   b.today={day:daily.day,time:min(Math.ceil(run.elapsed),first?Infinity:b.today.time)};
+   if(first){let reward=tier()?16:8;meta.stars+=reward;run.stars+=reward}
+  }
+  if(marathon&&!daily){
+   b.best=max(b.best||0,trial+1);
+   if(trial===9)b.time=min(b.time||Infinity,Math.ceil(run.elapsed))
+  }
+  let unlock=unlockedLooks().findIndex((ready,i)=>ready&&!before[i]);
+  if(unlock>0)run.outfit=looks[unlock][0];
+  save();
+  if(marathon&&run.cleared<(daily?3:10)){
+   let pool=[0,1,3,4];if(run.bless[2]<2)pool.push(2);if(run.bless[5]<3)pool.push(5);
+   run.picks=[];while(run.picks.length<3)run.picks.push(pool.splice(floor(random()*pool.length),1)[0]);
+   p.hp=min(stats.hp,p.hp+18);change('inscribe');fx(440,1100,.45);return
+  }
+ }
+ won=win;z.time=t;z.grade=win?grade:'敗';change('end');fx(win?396:190,win?1160:43,.6)
+}
+function riftResults(){
+ let z=run.rf;
+ head(won?daily?'三 試 達 成':marathon?'十 關 制 霸':'試 煉 突 破':'試 煉 結 束',difficulty()+'　◆　'+riftStages[trial][0]+'　◆　'+(marathon?'連破 '+run.cleared+' 關':'單關挑戰'));
+ panel(205,153,550,237);
+ let c=won?gold:red;glow(480,215,73,c+'52');text(z.grade,480,214,55,c,'center',900,serif);
+ text('本關 '+(z.time/10).toFixed(1)+' 秒　◆　受傷 '+z.hits+' 次　◆　完美閃避 '+z.perfect+' 次',480,275,16,cream);
+ text('S 級目標　'+riftStages[trial][5]+' 秒內完成，受傷不超過一次',480,315,14,muted);
+ if(run.outfit)text('旅人衣櫥新造型　◆　'+run.outfit,480,402,14,gold);
+ text('本局取得 '+run.stars+' 星火　◆　累計 '+meta.stars,480,355,15,gold);
+ button(138,428,219,44,marathon?'重新連破':won&&trial<9?'挑戰下一關':'再次挑戰',()=>{
+  if(marathon)trial=daily?daily.order[0]:0;else if(won&&trial<9)trial++;
+  start(run.w)
+ },true);
+ button(376,428,207,44,'重選武器',()=>enterTrial(daily?daily.order[0]:marathon?0:trial,marathon,daily));
+ button(602,428,218,44,'返回試煉地圖',atlas)
+}
+function readyRift(){
+ const r=riftStages[trial];run.task=r[3];run.set=[r[4]];run.nodes=[];
+ run.rf={hits:0,perfect:0,next:2,wind:1.2,contract:3.2,beams:[],delay:0,past:[],reborn:false,
+  marks:[],outside:0,rot:0,wall:0,reinforce:5,spin:1};
+ p.shield=run.bless[2];run.coins=0;
+ if(run.task==='eye')run.rf.safe={x:480,y:284};
+}
+function riftEnemy(t,x,y,hp,tag){
+ enemy(t,x,y);
+ let e=enemies.at(-1);
+ e.max=e.hp=round(hp*(tier()?1.24:1));e[tag]=true;
+ if(t===8){e.r=21;e.cool=1.6+random()*1.2}
+ else{e.elite=true;e.r+=4}
+ return e
+}
+function placeRift(){
+ let z=run.rf;
+ if(run.task==='guns')for(let x of [179,781])for(let y of [168,402])riftEnemy(8,x,y,590,'tower');
+ if(run.task==='lure')z.marks=[{x:203,y:382},{x:480,y:149},{x:757,y:382}];
+ if(run.task==='dial'||run.task==='wind'){
+  let n=run.task==='dial'?6:3;
+  for(let i=0;i<n;i++)z.marks.push({a:T*i/n,x:0,y:0,q:0});
+  moveMarks(z)
+ }
+ if(run.task==='twins'){
+  riftEnemy(3,211,171,1610,'twin');
+  riftEnemy(3,749,398,1610,'twin')
+ }
+ if(run.task==='chain'){
+  for(let x of [174,786])riftEnemy(8,x,284,1110,'tower');
+  riftEnemy(3,480,150,2580,'warden')
+ }
+}
+function moveMarks(z){
+ for(let o of z.marks){
+  let a=o.a+run.timer*(run.task==='dial'?-.36:.29);
+  o.x=480+302*cos(a);o.y=284+136*sin(a)
+ }
+}
+function towerAI(e,a,dt){
+ if(e.cool<=0){
+  e.cool=tier()?2.1:2.65;e.aim=a;e.tell=.6
+ }
+ if(e.tell>0&&(e.tell-=dt)<=0){
+  for(let j=-2;j<=2;j++)shot(e,e.aim+j*.25,208,16,'foe',6,5)
+ }
+}
+function beamDistance(angle){
+ let x=p.x-480,y=p.y-284;
+ return abs(x*sin(angle)-y*cos(angle))
+}
+function beamSpeed(){
+ return (run.task==='dial'?.74:run.task==='clock'?.96:1.13)*(tier()?1.14:1)*run.rf.spin
+}
+function hasHand(){
+ return run.task==='dial'||run.task==='clock'||run.task==='phoenix'&&run.rf.reborn
+}
+function wall(z){
+ const horizontal=z.wall++%2===0;
+ z.beams.push({v:horizontal,dir:z.wall%4<2?1:-1,age:0,done:false})
+}
+function waveAxis(b){
+ const d=b.v?860:402;
+ return (b.v?50:85)+d*(b.dir>0?0:1)+b.dir*max(0,b.age-.85)*260
+}
+function riftTick(dt){
+ const z=run.rf,t=run.task;
+ contractTick(z,dt);
+ if(hasHand()){
+  z.rot+=dt*beamSpeed();
+  if(run.timer>(z.grace||2)&&beamDistance(z.rot)<12&&dist(p,hearth)>33){
+   if(p.dash)perfect();else hurt(19)
+  }
+ }
+ if(t==='eye'){
+  z.safe.x=480+274*sin(.54*run.timer);z.safe.y=284+123*sin(run.timer*1.08);
+  if(dist(p,z.safe)>107){z.outside+=dt;if(z.outside>.77){hurt(20);z.outside=0}}else z.outside=0
+ }
+ if(t==='dial'||t==='wind'){
+  moveMarks(z);
+  for(let m of z.marks){
+   if(m.q>=1||dist(m,p)>(t==='dial'?34:56))continue;
+   m.q=min(1,m.q+(t==='dial'?1:dt/2));
+   if(m.q===1){run.count++;burst(m.x,m.y,mint,15);fx(565,920+run.count*60,.18)}
+  }
+ }
+ if(t==='lure'){
+  if((z.next-=dt)<=0){z.next=3.25;z.impact={x:p.x,y:p.y,t:1.24}}
+  let o=z.impact;
+  if(o&&(o.t-=dt)<=0){
+   if(dist(p,o)<76)hurt(24);
+   for(let m of z.marks)if(!m.q&&dist(m,o)<=70){m.q=1;run.count++;fx(440,1200,.26);burst(m.x,m.y,gold,20)}
+   burst(o.x,o.y,lilac,23,206);z.impact=null
+  }
+ }
+ if(t==='twins'){
+  let alive=enemies.filter(e=>e.twin&&e.hp>0);
+  if(alive.length===1){
+   if(!z.delay)z.delay=7;
+   if((z.delay-=dt)<=0){
+    z.delay=0;riftEnemy(3,alive[0].x>480?179:780,285,912,'twin');word(480,221,'雙衛復甦',red)
+   }
+  }
+ }
+ if(t==='clock'&&(z.wind-=dt)<=0){
+  z.wind=.65;z.past.push({x:p.x,y:p.y});if(z.past.length>6)z.past.shift()
+ }
+ if(t==='reflect'&&(z.next-=dt)<=0){wall(z);z.next=2.41}
+ for(let b of z.beams){
+  b.age+=dt;let pos=waveAxis(b);
+  if(!b.done&&b.age>=.85&&abs((b.v?p.x:p.y)-pos)<19){
+   b.done=true;
+   if(p.dash)perfect();else hurt(23)
+  }
+ }
+ z.beams=z.beams.filter(b=>b.age<.85+(b.v?880:425)/260);
+ if(!isRiftBoss()&&t!=='twins'&&t!=='chain'&&(z.reinforce-=dt)<=0){
+  if(enemies.length<7)spawn(pick(t==='reflect'?['11','01']:['15','21','03','16']));
+  z.reinforce=tier()?3.05:4.2
+ }
+}
+function isRiftBoss(){return trial===4||trial===9}
+function riftDone(){
+ let t=run.task;
+ switch(t){
+  case 'eye':return run.timer>=26-1e-7;
+  case 'guns':return !enemies.some(e=>e.tower);
+  case 'lure':case 'dial':case 'wind':return run.count>=run.rf.marks.length;
+  case 'twins':return !enemies.some(e=>e.twin);
+  case 'reflect':return run.count>=5;
+  case 'chain':return !enemies.some(e=>e.warden||e.tower);
+  default:return !enemies.some(e=>e.t===4)
+ }
+}
+function riftBossAI(e,fast){
+ let z=run.rf;e.mode='rest';e.action=.64;
+ e.cool=fast||z.reborn?1.68:2.15;
+ if(run.task==='clock'){
+  if(e.phase%3===1){
+   for(let i=0;i<12;i++){
+    let a=T*i/12+e.z;
+    shot(e,a,i%2?104:163,15,'foe',6,6)
+   }
+  }else if(e.phase%3===2){
+   z.spin*=-1;word(e.x,e.y-58,'逆轉',gold);
+   z.past.forEach((o,i)=>danger(o.x,o.y,49,1.1+(5-i)*.12))
+  }else{e.mode='wind';e.action=.76}
+ }else{
+  if(e.phase%3===1)wall(z);
+  else if(e.phase%3===2){
+   for(let i=-3;i<=3;i++){
+    shot(e,e.aim+i*.26,210,17,'foe',7,4);
+    if(z.reborn)shot(e,e.aim+.12+i*.26,122,13,'foe',5,5)
+   }
+  }else{
+   burst(e.x,e.y,lilac,20);
+   e.x=p.x<480?731:229;e.y=p.y>284?154:407;e.spawn=.39;
+   e.aim=aim(e,p);e.mode='wind';e.action=.68;
+   for(let i=-2;i<=2;i++)danger(p.x+i*102,p.y,55,.9+abs(i)*.1)
+  }
+ }
+ fx(460,122,.2)
+}
+function drawRift(){
+ let z=run.rf,t=run.task;
+ if(t==='eye'){
+  const {x,y}=z.safe;
+  circle(x,y,107,'#44f1cf39');circle(x,y,107,mint,2.6);circle(x,y,101,mint+'99',1);
+  for(let j=0;j<12;j++){let a=T*j/12+time*.42;diamond(x+104*cos(a),y+104*sin(a),5,cream)}
+  if(z.outside>0)text('回到結界！',x,y-77,16,gold,'center',800,font,4)
+ }
+ for(let m of z.marks){
+  const {x,y,q}=m;
+  if(q===1){if(t!=='dial')star(x,y,10,mint);continue}
+  if(t==='dial'){
+   glow(x,y,38,'#ffbb35aa');star(x,y,19,ink);star(x,y,15,gold);star(x,y,8,cream)
+  }else{
+   const r=t==='lure'?37:56;
+   circle(x,y,r,gold+'35');circle(x,y,r,gold,2);diamond(x,y,r*.78,gold,1.6);
+   sprite(t==='lure'?'rune':'leaf',x,y,2.6);
+   if(t==='wind'){
+    g.beginPath();g.arc(x,y,r+4,-PI/2,q*T-PI/2);g.strokeStyle=mint;g.lineWidth=5;g.stroke()
+   }
+  }
+ }
+ if(t==='lure'){
+  let o=z.impact;
+  if(o){
+   circle(o.x,o.y,70,'#c47aff50');circle(o.x,o.y,70,lilac,3);
+   circle(o.x,o.y,70*o.t/1.24,cream,2);sprite('bolt',o.x,o.y,2.5);
+   text('閃開',o.x,o.y-38,14,cream,'center',800,font,4)
+  }else text('落雷 '+max(0,z.next).toFixed(1),p.x,p.y-48,13,lilac,'center',800,font,4)
+ }
+ if(hasHand()){
+  g.save();g.beginPath();g.rect(50,85,860,402);g.clip();
+  g.translate(480,284);g.rotate(z.rot);
+  for(let i=0;i<2;i++){
+   g.rotate(PI);let c=run.timer<2?gold:red;
+   line(33,0,540,0,c+'66',23);line(33,0,540,0,c,5);line(33,0,540,0,cream,1.4);
+   for(let j=53;j<491;j+=48)diamond(j,0,5,c)
+  }
+  g.restore();circle(480,284,33,'#10223ed0');circle(480,284,33,mint,2);
+  star(480,284,13,cream);
+  if(t==='clock')for(let o of z.past)diamond(o.x,o.y,6,'#ffc67c85',1.4)
+ }
+ for(let b of z.beams){
+  g.save();g.beginPath();g.rect(50,85,860,402);g.clip();
+  if(b.v)g.transform(0,1,1,0,0,0);
+  const lo=b.v?85:50,hi=b.v?487:910;
+  g.translate(0,waveAxis(b));g.scale(1,b.dir);
+  line(lo,0,hi,0,'#c182ff88',36);line(lo,0,hi,0,lilac,7);line(lo,0,hi,0,cream,2);
+  for(let j=lo+21;j<hi-5;j+=39){
+   let y=b.age<.85?18+14*sin(b.age*8):12;
+   path([[j-7,y],[j,y+8],[j+7,y]],cream,2.5)
+  }
+  g.restore()
+ }
+ for(let e of enemies){
+  if(e.twin||e.warden)sprite('crown',e.x,e.y-48,1.85);
+  if(e.warden&&enemies.some(n=>n.tower)){
+   for(let n of enemies)if(n.tower)line(e.x,e.y,n.x,n.y,mint+'ba',1.8);
+   circle(e.x,e.y,40,'#4dffff2b');circle(e.x,e.y,40,mint,2)
+  }
+  if(e.tower&&e.tell>0)for(let j=-2;j<=2;j++){
+   let a=e.aim+j*.25;line(e.x,e.y,e.x+cos(a)*145,e.y+sin(a)*145,red,1.7)
+  }
+ }
+}
+function turret(e,x,y){
+ glow(x,y,41,'#ffa23e88');panel(x-20,y-23,40,44,'#291836',gold);
+ diamond(x,y-3,21,'#586184');diamond(x,y-3,16,ink);
+ sprite('gem',x,y-4,2.2,false,{m:red,t:'#e34a37',T:'#83234a'});
+ for(let j of [-1,1])rect(x+j*18-2,y-31,5,20,gold)
+}
+function riftBoss(e,x,y){
+ let angle=e.z;
+ if(run.task==='clock'){
+  glow(x,y,90,'#ffc44e88');
+  circle(x,y,45,'#291e37');circle(x,y,43,gold,2);
+  for(let j=0;j<12;j++){
+   let a=j*PI/6+angle*.52;diamond(x+cos(a)*46,y+sin(a)*46,6,gold)
+  }
+  g.save();g.translate(x,y);g.rotate(run.rf.spin<0?PI:0);
+  for(let d of [-1,1]){
+   g.save();g.scale(1,d);
+   path([[-23,30],[-21,17],[0,0],[21,17],[23,30]],'#91f2dd');
+   path([[-17,26],[-16,20],[0,5],[16,20],[17,26]],'#266077');
+   if(d===1)path([[-17,26],[0,14],[17,26]],gold);else path([[-12,16],[0,3],[12,16]],gold);
+   rect(-27,28,54,7,'#db8c48');rect(-26,28,52,3,cream);g.restore()
+  }
+  line(0,-3,0,18,gold,2);g.restore();star(x,y,9,cream)
+ }else{
+  let hot=run.rf.reborn,c=hot?gold:lilac;
+  glow(x,y,99,hot?'#ffc14fa6':'#b772ffc4');
+  for(let d of [-1,1]){
+   g.save();g.translate(x+d*13,y-6);g.scale(d,1);g.rotate(sin(angle*7)*.28);
+   for(let j=0;j<6;j++){
+    let k=j*8;
+    path([[1,k-17],[76-k,-55+k*1.7],[59-k,-20+k*1.34],[4,k]],ink);
+    path([[3,k-14],[70-k,-49+k*1.7],[57-k,-21+k*1.34],[5,k-4]],j%2?c:hot?'#ed5739':'#8457e9');
+    line(9,k-12,65-k,-44+k*1.69,cream,1.5)
+   }
+   g.restore()
+  }
+  for(let j=-1;j<=1;j++){
+   let X=x+23*j+sin(angle*5)*5;
+   path([[x,y-7],[X-9,y+32],[X,y+66-abs(j)*14],[X+9,y+32]],c)
+  }
+  sprite('phoenix',x,y-6,3.65,false,hot?{p:'#fa5741',P:'#9a2547',v:'#ff9e34',l:'#fff3c1',m:gold}:{v:lilac,l:'#a7e3ff',m:mint});
+  star(x,y+9,7+sin(angle*4)*2,cream)
+ }
+}
+function riftHud(){
+ const z=run.rf,t=run.task;
+ if(!isRiftBoss()){
+  let progress={eye:'守住 '+Math.ceil(max(0,26-run.timer))+' 秒',guns:'砲塔 '+enemies.filter(e=>e.tower).length+' 座',lure:'封印 '+run.count+' / 3',dial:'星砂 '+run.count+' / 6',twins:z.delay?'復活 '+z.delay.toFixed(1)+' 秒':'擊倒雙衛',wind:'風印 '+run.count+' / 3',reflect:'完美閃避 '+run.count+' / 5',chain:enemies.some(e=>e.tower)?'拆除供能塔':'擊敗獄卒'};
+  panel(288,12,384,49);text(String(trial+1).padStart(2,'0')+'  '+riftStages[trial][0],304,35,16,gold,'left');text(progress[t],654,35,15,cream,'right')
+ }
+ text(difficulty()+'　◆　'+(daily?contracts[daily.rule][0]+' '+(run.cleared+1)+' / 3':marathon?'連破 '+(trial+1)+' / 10':'單關')+'　◆　'+run.timer.toFixed(1)+' 秒　◆　受傷 '+z.hits,480,77,13,cream,'center',750,font,4);
+ if(run.timer<4.7||t==='reflect'&&run.count===0)text(riftStages[trial][2],480,466,14,cream,'center',800,font,4)
+}
 function start(w){
- run={w,mode,f:[0,6,5,0,13+port][mode],cleared:0,kills:0,bonus:0,hard:false,art:-1,charm:-1,coins:0,bag:Array(12).fill(null),elapsed:0,stars:0,boon:[]};
+ run={w,mode,f:[0,6,5,0,13+port,21+trial][mode],perfects:0,cleared:0,kills:0,bonus:0,hard:false,art:-1,charm:-1,coins:0,bag:Array(12).fill(null),elapsed:0,stars:0,boon:[]};
  run.bag[5]=5;run.bag[6]=w===1?1:0;
  p={r:11,hp:100+meta.level[0]*10,pots:1+meta.level[2],face:1,ang:0,walk:0};
  if(mode){
   run.art=0;run.charm=1;run.coins=50;
   run.bag[1]=1;run.bag[4]=0;run.bag[9]=3;run.bag[10]=2;
   if(mode===1){run.bag[2]=4;p.pots++}
+  if(mode===5){run.bless=[0,0,0,0,0,0];run.charm=-1;p.pots=daily?.rule===3?1:marathon?2:tier()?0:1}
  }
  boost();p.hp=stats.hp;if(mode===3)newTrail();else room()
 }
 function room(){
  change('play');Object.assign(p,{swing:null,follow:0,step:0,trail:0,shield:run.charm===1?2:0,queued:false,x:480,y:329,inv:1.25,cd:0,dc:0,dash:0,atk:0,anim:0,combo:0,delay:0,burst:0});
- ghosts=[];flashes=[];enemies=[];shots=[];hazards=[];particles=[];slashes=[];words=[];run.wave=0;run.timer=0;run.wait=0;run.set=run.mode===4?[]:[...waves[run.f]];if(run.hard)run.set.push(pick(["32103","23311","13032"]));shake=0;
+ ghosts=[];flashes=[];enemies=[];shots=[];hazards=[];particles=[];slashes=[];words=[];run.wave=0;run.timer=0;run.wait=0;run.set=run.mode>=4?[]:[...waves[run.f]];if(run.hard)run.set.push(pick(["32103","23311","13032"]));shake=0;
  let f=run.f;
  run.task=([2,9].includes(f)?'seal':[4,10].includes(f)?'survive':f===6?'collect':'fight');
  run.goal=f===4?20:28;run.reinforce=4;run.storm=2.5;run.count=0;
  if(run.mode===3)prepareTrail();
  if(run.mode===4)readySea();
+ if(run.mode===5)readyRift();
+ run.threat={x:p.x,y:p.y,still:0,turn:0,cd:2.7};run.perfects??=0;
  spawn();if(run.task==='hunt3')markHunter();
- if(run.mode!==4){
+ if(run.mode===5)placeRift();
+ if(run.mode<4){
  if(run.task==='hunt')beginHunt();
  run.nodes=(run.task==='seal'?[[210,348],[480,165],[750,348]]:run.task==='collect'?[[156,186],[294,389],[468,139],[643,367],[803,191],[826,424],[136,415]]:[]).map(([x,y])=>({x,y,q:0}));
  }
- if(run.boon.includes(1))p.shield+=run.boon.filter(i=>i===1).length
+ if(run.boon.includes(1))p.shield+=run.boon.filter(i=>i===1).length;
+ if(tier())p.shield=max(0,p.shield-1);else if(run.mode===4||run.mode===1||run.mode===2)p.shield=max(0,p.shield-1)
 
 }
 function spawn(a=run.set[run.wave++]){
@@ -784,7 +1277,7 @@ function spawn(a=run.set[run.wave++]){
 }
 function enemy(t,x,y){
  let elite=run.hard&&run.wave===3;
- let hp=t===4?({5:1830,8:2460,11:3280,12:2950,16:4400,20:5300})[run.f]:round([46,38,66,121,0,74,56,32][t]*(1+(run.mode===4?port:run.f)*.13)*(elite?1.3:1));
+ let hp=t===4?({5:1830,8:2460,11:3280,12:2950,16:4400,20:5300,25:5350,30:5900})[run.f]:round([46,38,66,121,0,74,56,32,200][t]*(1+(run.mode===5?trial+3:run.mode===4?port:run.f)*.13)*(elite?1.3:1));
  if(run.mode===4&&tempest)hp=round(hp*1.32);
  if(t===4&&run.mode===2)hp=round(hp*2.25);
  if(run.mode===3){
@@ -792,10 +1285,12 @@ function enemy(t,x,y){
   let scale=t===4?1+depth*.15+depth*depth*.005:1+depth*.14+depth*depth*.003;
   hp=round(hp*scale/(t===4?1:1+run.f*.09))
  }
- enemies.push({elite,x,y,t,hp,max:hp,r:[14,13,15,20,33,15,16,13][t],spd:[49,84,40,37,33,36,54,32][t]+(run.mode===4?port:run.f)*3,cool:rand(.65,1.7),z:rand(0,T),spawn:.65,flash:0,mode:'',action:0,phase:0,aim:0,kx:0,ky:0})
+ const speed=[49,84,40,37,33,36,54,32,0][t]+(run.mode===5?trial+4:run.mode===4?port:run.f)*3;
+ hp=round(hp*(tier()?1.35:t===7?1:run.mode===5?1:1.15));
+ enemies.push({elite,x,y,t,hp,max:hp,r:[14,13,15,20,33,15,16,13,21][t],spd:speed*(tier()?1.39:1.13),cool:rand(.65,1.7),z:rand(0,T),spawn:.65,flash:0,mode:'',action:0,phase:0,aim:0,kx:0,ky:0})
 }
 function finish(win){
- if(screen!=='play')return;if(run.mode===4)return seaEnd(win);if(run.mode===3)return bankTrail(false);won=win;run.stars=run.bonus+run.cleared+(win?5:1)+floor(run.kills/12);
+ if(screen!=='play')return;if(run.mode===5)return riftEnd(win);if(run.mode===4)return seaEnd(win);if(run.mode===3)return bankTrail(false);won=win;run.stars=run.bonus+run.cleared+(win?5:1)+floor(run.kills/12);
  meta.stars+=run.stars;if(!run.mode){meta.best=max(meta.best,run.f+1);if(win)meta.wins++}
  if(win&&run.mode===2)meta.rush=min(meta.rush||Infinity,Math.ceil(run.elapsed));save();
  change('end');fx(win?390:195,win?1080:38,.75,.09)
@@ -809,15 +1304,18 @@ function heal(n){let diff=min(stats.hp-p.hp,n);if(diff>0){p.hp+=diff;word(p.x,p.
 function potion(){if(!p.pots)return msg('藥水已用完');if(p.hp>=stats.hp)return msg('生命已滿');p.pots--;heal(45);fx(355,817,.23)}
 function bound(e){e.x=clamp(e.x,51+e.r,909-e.r);e.y=clamp(e.y,85+e.r,487-e.r)}
 function hurt(n){
+ if(p.dash>0)perfect();
  if(p.inv>0||p.hp<=0)return;
+ n=round(n*(tier()?1.71:1.23));
+ if(run.mode===5&&daily?.rule===3)n=round(n*1.3);
  if(run.mode===3)n=round(n*(1+floor(run.cleared/5)*.12));
- if(p.shield>0){p.shield--;p.inv=.88;burst(p.x,p.y,mint,22);word(p.x,p.y-30,'格擋',mint);fx(893,350,.2);return}if(run.mode===4)run.sea.hits++;p.hp=max(0,p.hp-n);p.inv=.88;shake=6;fx(170,31,.28,.075,'sawtooth');burst(p.x,p.y,red,16);word(p.x,p.y-33,'−'+n,red,20);
+ if(p.shield>0){p.shield--;p.inv=.88;burst(p.x,p.y,mint,22);word(p.x,p.y-30,'格擋',mint);fx(893,350,.2);return}if(run.mode===4)run.sea.hits++;if(run.mode===5)run.rf.hits++;p.hp=max(0,p.hp-n);p.inv=.88;shake=6;fx(170,31,.28,.075,'sawtooth');burst(p.x,p.y,red,16);word(p.x,p.y-33,'−'+n,red,20);
  if(!p.hp)finish(false)
 }
 function damage(e,d,ang,k=0,chain=true){
- if(e.hp<=0||e.spawn>0)return;
+ if(e.hp<=0||e.spawn>0||e.warden&&enemies.some(n=>n.tower&&n.hp>0))return;
  let crit=random()<stats.crit,n=round(d*(crit?stats.mult:1));e.hp-=n;e.flash=.1;
- if(e.t!==4&&e.mode!=='rush'){e.kx+=cos(ang)*k;e.ky+=sin(ang)*k}
+ if(e.t!==4&&!e.tower&&e.mode!=='rush'){e.kx+=cos(ang)*k;e.ky+=sin(ang)*k}
  // Merge rapid ticks on the same target to keep the monster and its tell readable.
  let label=words.find(w=>w.owner===e&&w.t>.35);
  if(!label){
@@ -828,6 +1326,11 @@ function damage(e,d,ang,k=0,chain=true){
  label.s=label.sum+(label.crit?'!':'');label.col=label.crit?gold:cream;
  label.z=label.crit?19:15;label.x=e.x;label.y=e.y-e.r-16;
  burst(e.x,e.y,crit?gold:mint,crit?10:5);fx(185,49,.105,.05,'triangle');
+ if(e.hp<=0&&e.t===4&&run.task==='phoenix'&&!run.rf.reborn){
+  run.rf.reborn=true;e.hp=e.max=round(e.max*.48);e.phase=0;e.spawn=1.22;e.cool=.42;e.mode='';
+  shots=[];hazards=[];run.rf.beams=[];run.rf.grace=run.timer+1.8;
+  word(e.x,e.y-38,'雷凰涅槃',gold,23);burst(e.x,e.y,gold,35);fx(255,1170,.5);return
+ }
  if(e.hp<=0){
   run.kills++;run.coins+=e.t===3?9:5;burst(e.x,e.y,gold,14,130);heal(stats.heal);fx(650,1030,.15,.02);
  }
@@ -836,11 +1339,12 @@ function damage(e,d,ang,k=0,chain=true){
  if(b){let sx=b===e?e.x-14:e.x,sy=b===e?e.y-85:e.y;slashes.push({line:true,x:sx,y:sy,X:b.x,Y:b.y,t:.16,max:.16,col:gold});damage(b,stats.dmg*1.25,ang,35,false);fx(1010,113,.17,.023,'square')}
  }
 }
-function nearest(o,except=null){let n=null,d=1e5;for(let e of enemies)if(e!==except&&e.hp>0&&dist(o,e)<d){n=e;d=dist(o,e)}return n}
+function nearest(o,except=null){let n=null,d=1e5;for(let e of enemies)if(e!==except&&e.hp>0&&!(e.warden&&enemies.some(n=>n.tower&&n.hp>0))&&dist(o,e)<d){n=e;d=dist(o,e)}return n}
 function target(){
  let n=nearest(p);return held?aim(p,mouse):n?aim(p,n):p.ang
 }
 function shot(o,a,v,d,kind,r=5,life=2){
+ if(kind==='foe')v*=tier()?1.29:1.11;
  shots.push({x:o.x,y:o.y,a,v,d,kind,r,t:life,hits:[],x0:o.x,y0:o.y})
 }
 function sweep(o,a,half,r,d,col,k){
@@ -950,7 +1454,7 @@ function move(){
 }
 function dodge(){
  if(p.dc>0){p.rollBuffer=.12;return}
- p.rollBuffer=0;p.step=0;p.anim=0;p.trail=0;p.swing=null;
+ p.evaded=false;p.rollBuffer=0;p.step=0;p.anim=0;p.trail=0;p.swing=null;
  for(let o of slashes)if(o.blade)o.active=0;
  let m=move();p.da=m.x||m.y?m.a:held?aim(p,mouse):p.ang;p.dash=.163;p.dc=stats.dash;p.inv=max(p.inv,.31);
  p.face=cos(p.da)>=0?1:-1;burst(p.x,p.y,mint,9,85);fx(366,57,.2,.04,'triangle')
@@ -1050,6 +1554,7 @@ function astralPattern(e,fast){
 function bossPattern(e,fast){
  let phase=e.phase%3;
  e.mode='rest';e.action=.72;
+ if(run.mode===5)return riftBossAI(e,fast);
  if(run.mode===4)return islandBossAI(e,fast);
  if(run.f===12)return astralPattern(e,fast);
  if(run.f===8){
@@ -1087,17 +1592,18 @@ function bossPattern(e,fast){
  }
 }
 function act(e,dt){
- let {t}=e,d=dist(e,p),a=aim(e,p),fast=e.hp<e.max*.5;e.z+=dt;e.flash-=dt;e.cool-=dt;
+ let {t}=e,d=dist(e,p),a=aim(e,p),fast=e.hp<e.max*.5;e.z+=dt;e.flash-=dt;e.cool-=dt*(tier()?1.32:1.12);
  if(e.spawn>0){e.spawn-=dt;return}
  e.x+=e.kx*dt;e.y+=e.ky*dt;e.kx*=Math.exp(-10*dt);e.ky*=Math.exp(-10*dt);
  if(t===7)return guardSpirit(e,dt);
+ if(t===8)return towerAI(e,a,dt);
  if(e.mode){
  e.action-=dt;
  if(e.mode==='rush'){e.x+=cos(e.aim)*dt*412;e.y+=sin(e.aim)*dt*412;if(d<e.r+12)hurt(t===4?21:14);if(e.action<=0){e.mode='rest';e.action=.55}}
  else if(e.action<=0){
  let m=e.mode;e.mode='';
  if(m==='wind'){e.mode='rush';e.action=t===4?.72:.49;fx(112,40,.2)}
- if(m==='cast'){for(let i=-1;i<=1;i++)shot(e,e.aim+i*.25,137,11,'foe',5,5);fx(358,198,.1)}
+ if(m==='cast'){let spread=tier()?2:1;for(let i=-spread;i<=spread;i++)shot(e,e.aim+i*.25,153,11,'foe',5,5);fx(358,198,.1)}
  if(m==='nova'){ring(e,fast?18:13,e.aim,118);if(fast)ring(e,13,e.aim+.17,76);shake=4;fx(180,56,.31)}
  if(m==='bite'){if(d<e.r+32)hurt(t===0?10:12);burst(e.x,e.y,red,6)}
  }
@@ -1158,6 +1664,8 @@ function advance(dt){
   if(!(m.x||m.y)||cos(m.a-p.stepA)>.3){p.x+=cos(p.stepA)*step;p.y+=sin(p.stepA)*step}
  }
  bound(p);
+ pressure(dt);
+ if(run.mode===5&&!run.wait){riftTick(dt);if(screen!=='play')return}
  if(run.mode===4&&!run.wait)seaTick(dt);
  if(run.mode===3&&!run.wait){eclipse(dt);if(screen!=='play')return;companions(dt)}
  if(p.castBuffer>0&&!p.cd)skill();
@@ -1187,7 +1695,7 @@ function advance(dt){
  s.t-=dt;s.x+=cos(s.a)*s.v*dt;s.y+=sin(s.a)*s.v*dt;
  if(s.t<=0)continue;
  if(s.x<42||s.x>918||s.y<70||s.y>496)s.t=0;
- if(s.kind==='foe'){if(dist(p,s)<s.r+10&&p.dash<=0){hurt(s.d);s.t=0;if(screen!=='play')return}}
+ if(s.kind==='foe'){if(dist(p,s)<s.r+10){hurt(s.d);s.t=0;if(screen!=='play')return}}
  else for(let e of enemies){
  if(e.spawn>0||e.hp<=0||s.hits.includes(e)||dist(e,s)>e.r+s.r)continue;
  if(s.kind==='arrow'){
@@ -1212,6 +1720,7 @@ function advance(dt){
  words=words.filter(o=>{o.y-=dt*45;return(o.t-=dt)>0});slashes=slashes.filter(o=>(o.t-=dt)>0);
  enemies=enemies.filter(e=>e.hp>0);
  if(objective(dt)){
+ if(run.mode===5&&!run.wait)run.rf.clear=run.task==='eye'?26:run.timer;
  if(run.mode===4&&!run.wait&&run.wave===run.set.length)run.sea.clock??=run.timer;
  shots=[];hazards=[];enemies=[];run.wait+=dt;
  if(run.wait>.76){
@@ -1219,7 +1728,7 @@ function advance(dt){
   if(run.wave<run.set.length)spawn();
   else{
    run.cleared++;if(run.hard)run.bonus+=3;
-   if(run.mode===4)finish(true);
+   if(run.mode>=4)finish(true);
    else if(run.mode===3)clearTrail();
    else if(run.f===11)finish(true);
    else if(bosses[run.f]){run.bonus+=2;heal(45);change('camp');fx(420,1240,.55)}
@@ -1231,6 +1740,7 @@ function advance(dt){
 // A completed objective stays latched during the short transition.
 function objective(dt){
  if(run.wait>0)return true;
+ if(run.mode===5)return riftDone();
  if(run.mode===4)return seaObjective(dt);
  let {task,f,nodes}=run;
  if(run.mode===3&&trailLogic(dt))return true;
@@ -1317,7 +1827,9 @@ function drawEnemy(e){
  g.save();g.translate(x+d*8,y);g.scale(d,1);g.rotate(sin(e.z*16)*.51);sprite('wing',9,-4,1.8,true);g.restore()}
  }
  if(e.elite){glow(x,y,42,'#ffa53188');star(x,y-e.r-17,6,gold)}
- if(t===4&&run.mode===4)islandBoss(e,x,y+b);
+ if(t===8)turret(e,x,y+b);
+ else if(t===4&&run.mode===5)riftBoss(e,x,y+b);
+ else if(t===4&&run.mode===4)islandBoss(e,x,y+b);
  else if(t===7){glow(x,y,34,'#c63dff99');sprite('fire',x,y+b,2.6,false,{r:'#c392ff',R:'#933ff1',o:'#8b4fc2',a:'#e5c9ff',g:'#eeccff'})}
  else if(t===4&&run.f===12)astralBoss(x,y+b,e);
  else if(t===4&&run.f===8){
@@ -1362,10 +1874,12 @@ function fox(){
  g.save();g.translate(round(x),round(y));if(p.inv>.35&&run.timer>1.25&&sin(time*42)>.25)g.globalAlpha=.56;
  if(p.dash)g.rotate(cos(p.da)*.26);else if(!run.w&&p.anim)g.rotate(face*.12*sin(PI*p.anim/.23));
  g.scale(face,1);
- sprite('tail',-18,1-b+sin(time*7)*3,2.12);
+ const look=meta.look||0,pal=looks[look][3];
+ finery(look,0,-b,1.17);
+ sprite('tail',-18,1-b+sin(time*7)*3,2.12,false,pal);
  for(let j of [-1,1]){let Y=8+abs(m)*2+j*m*4;rect(j*7-4,Y,10,7,colors.k);rect(j*7-2,Y,6,5,'#905038')}
  path([[-6,-5-b],[-26,-2-b],[-34,sin(time*9)*4],[-25,5-b],[-5,0]],colors.T);
- sprite('fox',0,-7-b,2.15);
+ sprite('fox',0,-7-b,2.15,false,pal);
  g.restore();
  g.save();g.translate(x,y+2-b);
  let cutting=!run.w&&p.swing&&p.swing.t>0&&p.anim>0;
@@ -1397,7 +1911,7 @@ function warning(e){
  if(e.mode==='bite'||e.mode==='nova'){
  let r=e.mode==='bite'?e.r+32:68;circle(e.x,e.y,r,'#f44f6338');circle(e.x,e.y,r,red,1.6);circle(e.x,e.y,r*(1-e.action/(e.mode==='bite'?.37:.72)),'#ff576338')
  }
- if(e.mode==='cast')for(let i of [-1,0,1]){let a=e.aim+i*.25;line(e.x,e.y,e.x+cos(a)*102,e.y+sin(a)*102,'#ff9a93a5',1.5)}
+ if(e.mode==='cast')for(let i of (tier()?[-2,-1,0,1,2]:[-1,0,1])){let a=e.aim+i*.25;line(e.x,e.y,e.x+cos(a)*102,e.y+sin(a)*102,'#ff9a93a5',1.5)}
  if(['wind','bite','cast','nova'].includes(e.mode))text('!',e.x,e.y-e.r-(e.t===4?49:19),21,red,'center',900,font,3)
 }
 
@@ -1567,18 +2081,22 @@ function stage(){
  if(cacheNumber!==run.f){
  floorCache=document.createElement('canvas');floorCache.width=1672;floorCache.height=941;
  let bg=floorCache.getContext('2d');cacheNumber=run.f;
- if(run.mode===4){bg.filter=['none','hue-rotate(12deg)','hue-rotate(-18deg)','saturate(1.3)','none','hue-rotate(-24deg)','hue-rotate(22deg)','saturate(1.25)'][port];bg.drawImage(port<4?tide:shrine,0,0,1672,941)}
+ if(run.mode===5){
+  bg.filter=['none','hue-rotate(-12deg)','saturate(.82)','hue-rotate(16deg)','saturate(1.18)','none','hue-rotate(-28deg)','hue-rotate(20deg)','hue-rotate(-15deg)','saturate(1.35)'][trial];
+  bg.drawImage(trial<5?sand:storm,-57,-57,1787,1064)
+ }
+ else if(run.mode===4){bg.filter=['none','hue-rotate(12deg)','hue-rotate(-18deg)','saturate(1.3)','none','hue-rotate(-24deg)','hue-rotate(22deg)','saturate(1.25)'][port];bg.drawImage(port<4?tide:shrine,0,0,1672,941)}
  else if(run.f===12)skyFloor(bg);else{
  bg.filter=['none','hue-rotate(30deg)','hue-rotate(74deg)','hue-rotate(-36deg)','hue-rotate(114deg)','hue-rotate(145deg) saturate(1.3)','none','hue-rotate(-22deg)','hue-rotate(24deg)','none','hue-rotate(-15deg)','saturate(1.35)'][run.f];
  bg.drawImage(run.f<6?arena:run.f<9?ice:forge,0,0,1672,941)}}g.drawImage(floorCache,0,0,960,540);
- if(run.f<6||run.f===12||run.mode===4)motes();
+ if(run.f<6||run.f===12||run.mode>=4)motes();
  else for(let i=0;i<(meta.light?22:75);i++){
   let y=(i*381+time*(25+i%39))%540;
   let x=(25+i*157+sin(time+i)*16)%960;
   if(run.f<9)circle(x,y,1+i%3*.45,'#e4f7ff91');
   else rect(x,540-y,2,i%4+1,i%3?'#ff984989':'#ffd562b5')
  }
- if(run.mode===4)islandScene();else drawNodes();
+ if(run.mode===5)drawRift();else if(run.mode===4)islandScene();else drawNodes();
  if(run.mode===3){drawRays();drawTrail()}
  for(let h of hazards){
  let c=h.friendly?lilac:red;circle(h.x,h.y,h.r,c+'3d');circle(h.x,h.y,h.r,c,2);circle(h.x,h.y,h.r*(1-h.t/h.max),c+'66');star(h.x,h.y,10,c)
@@ -1598,7 +2116,7 @@ function hud(){
  if(bosses[run.f]){
  let e=enemies.find(e=>e.t===4);
  if(e){panel(307,12,346,51);text(bosses[run.f],480,29,15,gold);rect(321,44,318,8,'#401c38');rect(321,44,318*e.hp/e.max,8,'#f15679')}
- }else if(run.mode!==4){
+ }else if(run.mode<4){
   panel(302,12,356,49);text(String(run.mode===3?run.cleared+1:run.f+1).padStart(2,'0')+'   '+rooms[run.f],321,35,16,gold,'left');
   let label={guide:'跟隨白狐',hunt:'金冠精英',seal:'點亮法陣',collect:'拾取晶石',survive:'生存倒數',fight:run.hard?'密道':'清敵波次'}[run.task];
   let progress=run.task==='hunt'?(run.wait?'1 / 1':'0 / 1'):run.task==='guide'?Math.ceil(max(0,12-run.escort))+' 秒':run.task==='survive'?Math.ceil(max(0,run.goal-run.timer))+' 秒':run.nodes.length?run.count+' / '+run.nodes.length:run.wave+' / '+run.set.length;
@@ -1615,13 +2133,60 @@ function hud(){
  text(cd>.36&&i?cd.toFixed(1)+' s':name,x+81,511,13,cd?muted:cream);
  if(cd)rect(x+6,526,114*clamp(1-cd/total,0,1),2,mint)
  });
- if(run.mode===4)islandHud();
+ if(run.mode===5)riftHud();else if(run.mode===4)islandHud();
  if(!run.mode&&run.f===0&&run.timer<6){text('WASD 移動　按住 J 自動瞄準攻擊　空白鍵閃避',480,466,13,cream,'center',700,font,4)}
 }
 
 
+const looks=[
+ ['月痕','初始造型',mint,null],
+ ['紫電','通過三個不同試煉',lilac,{o:'#9666ea',a:'#c8adff',O:'#532b9c',b:'#4a4480',B:'#231d4d',t:'#f450b4',m:'#ffb7d7',T:'#89184a',W:'#f5d7ff'}],
+ ['琥珀','五個不同試煉達 S 級',gold,{o:'#ffbf3c',a:'#fff4a8',O:'#b86419',b:'#8a4832',B:'#452229',t:'#fc582d',m:'#fff6cb',T:'#be3920',W:'#fff5c4'}],
+ ['霜凰','煉獄十關連破通關','#92ecff',{o:'#b9faff',a:'#effdff',O:'#539adb',b:'#7654c0',B:'#2b2756',t:'#236ee2',m:'#ffdb93',T:'#5450ae',W:'#e5e8ff',w:'#fdfbff'}]
+];
+function unlockedLooks(){
+ let clears=0,top=0;
+ for(let i=0;i<10;i++){
+  let a=meta.rifts?.[0]?.[i],b=meta.rifts?.[1]?.[i];
+  if(a||b)clears++;
+  if(a?.grade==='S'||b?.grade==='S')top++
+ }
+ return [true,clears>=3,top>=5,meta.rifts?.[1]?.best===10]
+}
+function finery(id,x,y,k){
+ if(!id)return;
+ g.save();g.translate(x,y);g.scale(k,k);
+ if(id===1)for(let side of [-1,1]){
+  let y=sin(5*time+side)*3;
+  diamond(24*side,y,5,lilac);star(24*side,y,3,cream)
+ }
+ if(id===2)sprite('crown',0,-24,1.1);
+ if(id===3)for(let d of [-1,1]){
+  g.save();g.scale(d,1);g.rotate(.13*sin(time*5));
+  sprite('wing',22,-6,1.85,true,{p:'#68d5ff',P:'#6057c8',v:cream});g.restore()
+ }
+ g.restore()
+}
+function wardrobe(){
+ let open=unlockedLooks();
+ head('旅 人 衣 櫥','達成裂隙試煉目標可永久解鎖。造型不影響戰鬥數值。');
+ looks.forEach(([name,req,c,pal],i)=>{
+  let x=65+i*211,X=x+98,b=hit(x,156,196,253),selected=(meta.look||0)===i;
+  buttons.push({x,y:156,w:196,h:253,action:()=>{
+   if(!open[i])return msg(req+'後解鎖');
+   meta.look=i;save();fx(550,900,.2)
+  }});
+  panel(x,156,196,253,b?'#1d2e49':'#09172bf9',selected?gold:b?c:'#51637a',9);
+  glow(X,236,73,c+'46');
+  finery(i,X,242,2.7);
+  sprite('tail',X-44,251,4.2,false,pal);sprite('fox',X,232,4.2,false,pal);
+  text(name,X,306,21,c);text(req,X,340,13,cream);
+  text(selected?'穿戴中':open?'穿戴  '+(i+1):'未解鎖',X,379,14,selected?gold:open?mint:muted)
+ });
+ button(383,452,194,42,'返回主畫面',()=>change('title'),true)
+}
 function home(){
- text('v0.5',925,517,12,cream,'right',600,font,3);
+ text('v0.6',925,517,12,cream,'right',600,font,3);
  let x=237;
  g.save();g.shadowColor='#010514';g.shadowBlur=18;g.shadowOffsetY=6;
  let fill=g.createLinearGradient(0,126,0,211);fill.addColorStop(0,'#fffbea');fill.addColorStop(.53,'#fff0c6');fill.addColorStop(1,'#e0a052');
@@ -1633,6 +2198,16 @@ function home(){
  button(117,377,240,39,'潮 汐 群 島　·　八 關',chart,false,15);
  button(117,427,115,39,'星火祝福',()=>change('meta'),false,14);
  button(242,427,115,39,'操作指南',()=>{helpFrom='title';change('guide')},false,14);
+ const hot=hit(619,411,287,79);
+ buttons.push({x:619,y:411,w:287,h:79,action:atlas});
+ panel(619,411,287,79,hot?'#292445':'#0a142cf5',hot?cream:gold,9);
+ g.save();g.beginPath();g.rect(625,417,275,67);g.clip();
+ g.globalAlpha=.42;g.drawImage(storm,625,417,275,152);g.restore();
+ glow(661,451,34,'#9563e389');sprite('bolt',661,450,3.6);
+ text('裂 隙 試 煉',782,438,22,cream,'center',900,serif,3);
+ text('十關連破　◆　'+difficulty(),782,468,13,gold,'center',800,font,3);
+ button(531,20,99,33,'旅人衣櫥',()=>change('wardrobe'),false,13);
+ button(640,20,133,33,'難度　'+difficulty()+'  ⇄',flipDifficulty,false,13);
  button(784,20,72,33,meta.mute?'靜音':'音效 開',toggle,false,12);
  button(866,20,73,33,'全螢幕',full,false,12);
  text('遠征 '+meta.best+' 層　◆　通關 '+meta.wins+' 次　◆　無盡 '+(meta.depth||0)+' 層　◆　星火 '+meta.stars,x,492,12,cream,'center',600,font,3);
@@ -1663,9 +2238,9 @@ function selectMode(){
  button(502,455,200,40,'返回主畫面',()=>change('title'))
 }
 function selectWeapon(){
- head('選 擇 武 器',modes[mode]+'　◆　'+(mode===4?islands[port][0]+'　·　L 回潮反彈，反射成功縮短冷卻。':mode===3?oaths[oath][1]+'星契　·　已裝備第一項武器強化。':mode?'已裝備守夜護盾與第一項武器強化。':'穿越庭院、冰湖與熔爐，擊敗焚星巨像。'));
+ head('選 擇 武 器',modes[mode]+'　◆　'+(mode===5?(daily?'每日三試 · '+contracts[daily.rule][0]:marathon?'十關連破':riftStages[trial][0])+'　·　'+difficulty()+'　·　閃避穿過攻擊可加快技能恢復。':mode===4?islands[port][0]+'　·　L 回潮反彈，反射成功縮短冷卻。':mode===3?oaths[oath][1]+'星契　·　已裝備第一項武器強化。':mode?'已裝備守夜護盾與第一項武器強化。':'穿越庭院、冰湖與熔爐，擊敗焚星巨像。'));
  weapons.forEach(([icon,n,a,b,d,e,,,,c],i)=>card(i,icon,n,a,b,'K  ·  '+d,e,c,()=>start(i)));
- button(392,455,176,40,mode===4?'返回航線圖':mode===3?'重選星契':'重選遠征',()=>change(mode===4?'chart':mode===3?'oaths':'modes'));
+ button(392,455,176,40,mode===5?'返回試煉地圖':mode===4?'返回航線圖':mode===3?'重選星契':'重選遠征',()=>change(mode===5?'atlas':mode===4?'chart':mode===3?'oaths':'modes'));
 }
 function chooseLoot(){
  head('第 '+(run.f+1)+' 層完成',(run.hard?'密道獎勵 ＋3 星火　':'')+'選一件遺物放進背包，或放棄獎勵回復生命。');
@@ -1718,22 +2293,24 @@ function guide(){
  button(390,455,180,41,'返回',()=>change(helpFrom),true)
 }
 function pauseMenu(){
- head('暫 停',run.mode===4?islands[port][0]+'　◆　'+islands[port][2]:(run.mode===3?'無盡遠征　':'')+'第 '+(run.mode===3?run.cleared+1:run.f+1)+' 層　・　'+rooms[run.f]);
+ head('暫 停　·　'+difficulty(),run.mode===5?riftStages[trial][0]+'　◆　'+riftStages[trial][2]:run.mode===4?islands[port][0]+'　◆　'+islands[port][2]:(run.mode===3?'無盡遠征　':'')+'第 '+(run.mode===3?run.cleared+1:run.f+1)+' 層　・　'+rooms[run.f]);
  button(355,153,250,44,'繼續遠征',()=>change('play'),true);
  button(355,210,250,40,'遺物背包',()=>openBag('pause'));
  button(355,263,250,40,'操作指南',()=>{helpFrom='pause';change('guide')});
  button(355,316,119,40,meta.mute?'音效 關':'音效 開',toggle);
  button(486,316,119,40,meta.shake?'震動 開':'震動 關',()=>{meta.shake=!meta.shake;save()});
  button(355,369,250,40,meta.light?'效能模式　開  ·  720p':'效能模式　關  ·  1080p',()=>{meta.light=!meta.light;save()});
- if(run.mode===4)button(355,437,250,40,'退出本關 · 返回航線圖',chart);
+ if(run.mode===5)button(355,437,250,40,marathon?'結束連破 · 返回試煉地圖':'退出本關 · 返回試煉地圖',()=>marathon?change('confirm'):atlas());
+ else if(run.mode===4)button(355,437,250,40,'退出本關 · 返回航線圖',chart);
  else if(run.mode===3)button(355,437,250,40,'回主畫面 · 保留層前存檔',()=>{if(saved)change('title');else msg('目前無法保存進度')});
  else button(355,437,250,40,'放棄本次遠征',()=>change('confirm'))
 }
 function confirmExit(){
- panel(255,160,450,216);text('要放棄遠征嗎？',480,215,25,gold);text('本局的遺物與金幣會消失，也不會取得星火。',480,257,14,muted);
- button(308,302,157,40,'繼續遠征',()=>change('play'),true);button(496,302,157,40,'放棄',()=>change('title'))
+ panel(255,160,450,216);text('要放棄遠征嗎？',480,215,25,gold);text(run.mode===5?'連破進度會結束，已取得的紀錄與星火會保留。':'本局的遺物與金幣會消失，也不會取得星火。',480,257,14,muted);
+ button(308,302,157,40,'繼續遠征',()=>change('play'),true);button(496,302,157,40,'放棄',()=>run.mode===5?atlas():change('title'))
 }
 function end(){
+ if(run.mode===5)return riftResults();
  if(run.mode===4)return seaResults();
  if(run.mode===3)head(run.retired?'攜 星 歸 來':'無 盡 遠 征 結 束','通過 '+run.cleared+' 層　◆　最高紀錄 '+meta.depth+' 層　◆　擊敗頭目 '+floor(run.cleared/5)+' 位');
  else head(won?'月 光 歸 來':'遠 征 結 束',won?(run.mode===2?'連戰完成！本次用時 '+Math.ceil(run.elapsed)+' 秒　◆　最快紀錄 '+meta.rush+' 秒':'焚星巨像已倒下。月光穿過塔頂，重新照亮林中的小徑。'):'星火會照亮下一次的旅途。');
@@ -1751,7 +2328,7 @@ function draw(){
  let level=['play','route','camp','pause','loot','bag','end','confirm'].includes(screen)||screen==='guide'&&helpFrom==='pause';
  if(level&&!run.retired&&!(screen==='bag'&&bagFrom==='crossroads'))stage();else{g.drawImage(title,0,0,960,540);motes(true)}
  if(screen!=='play'&&screen!=='title')rect(0,0,960,540,'#030d21d6');
- let fn={title:home,chart:seaMap,oaths:oathsMenu,crossroads,retire,talents:trailStats,modes:selectMode,camp,choose:selectWeapon,bag,route,loot:chooseLoot,pause:pauseMenu,meta:blessing,guide,end,confirm:confirmExit}[screen];if(fn)fn();
+ let fn={title:home,wardrobe,atlas:atlasMenu,daily:dailyLobby,inscribe,chart:seaMap,oaths:oathsMenu,crossroads,retire,talents:trailStats,modes:selectMode,camp,choose:selectWeapon,bag,route,loot:chooseLoot,pause:pauseMenu,meta:blessing,guide,end,confirm:confirmExit}[screen];if(fn)fn();
  if(nt>0){panel(294,7,372,43,'#301e29',gold);text(notice,480,28,14,cream)}
  C.style.cursor=buttons.some(b=>inside(b))?'pointer':screen==='play'?'crosshair':'default'
 }
@@ -1779,7 +2356,7 @@ window.onkeydown=e=>{
  if(e.repeat)return;unlock();keys[k]=true;
  if(k==='KeyM')return toggle();if(k==='KeyF')return full();
  if(k==='Escape'){
- if(screen==='chart')change('title');else if(screen==='end'&&run.mode===4)chart();else if(screen==='oaths')change('title');else if(screen==='retire')change('crossroads');else if(screen==='talents')change('bag');else if(screen==='play')change('pause');else if(screen==='pause')change('play');else if(screen==='bag')closeBag();else if(screen==='guide')change(helpFrom);else if(screen==='confirm')change('pause');else if(screen==='choose')change(mode===4?'chart':mode===3?'oaths':'modes');else if(['end','modes','meta'].includes(screen))change('title');return
+ if(screen==='wardrobe')change('title');else if(screen==='daily')atlas();else if(screen==='atlas')change('title');else if(screen==='end'&&run.mode===5)atlas();else if(screen==='chart')change('title');else if(screen==='end'&&run.mode===4)chart();else if(screen==='oaths')change('title');else if(screen==='retire')change('crossroads');else if(screen==='talents')change('bag');else if(screen==='play')change('pause');else if(screen==='pause')change('play');else if(screen==='bag')closeBag();else if(screen==='guide')change(helpFrom);else if(screen==='confirm')change('pause');else if(screen==='choose')change(mode===5?'atlas':mode===4?'chart':mode===3?'oaths':'modes');else if(['end','modes','meta'].includes(screen))change('title');return
  }
  if(k==='KeyB'||k==='Tab'){if(screen==='talents')change('bag');else if(screen==='bag')closeBag();else if(['play','loot','pause','route','camp','crossroads'].includes(screen))openBag(screen);return}
  if(screen==='play'){
@@ -1788,15 +2365,16 @@ window.onkeydown=e=>{
  if(k==='KeyJ')requestAttack();
  if(k==='KeyK')skill();if(k==='KeyQ')potion();return
  }
+ if(screen==='atlas'&&/^Digit[0-9]$/.test(k))return enterTrial((+k.at(-1)||10)-1);
  if(screen==='chart'&&/^Digit[1-8]$/.test(k))return launch(+k.at(-1)-1);
  if(screen==='route'&&/^Digit[12]$/.test(k))return click(buttons[+k.at(-1)-1]);
- if(screen==='oaths'&&/^Digit[1234]$/.test(k))return click(buttons[+k.at(-1)-1]);
+ if((screen==='oaths'||screen==='wardrobe')&&/^Digit[1234]$/.test(k))return click(buttons[+k.at(-1)-1]);
  if(screen==='modes'&&k==='Digit4')return endless();
- if(['crossroads','modes','camp','choose','loot'].includes(screen)&&/^Digit[123]$/.test(k))return click(buttons[+k.at(-1)-1]);
+ if(['inscribe','crossroads','modes','camp','choose','loot'].includes(screen)&&/^Digit[123]$/.test(k))return click(buttons[+k.at(-1)-1]);
  if(k==='Enter'||k==='Space')return click(buttons[focus<0?screen==='bag'?12:screen==='chart'?10:0:focus]);
  if(k.startsWith('Arrow')){let n=buttons.length,step=(screen==='bag'&&(k==='ArrowDown'||k==='ArrowUp'))?4:1;
  focus=focus<0?0:(focus+(['ArrowUp','ArrowLeft'].includes(k)?-step:step)+n)%n;fx(287,389,.055)}
 };
 let last=0;
 function loop(t){let d=min(.06,(t-last)/1000);last=t;while(d>0){let slice=min(d,1/90);advance(slice);d-=slice}draw();requestAnimationFrame(loop)}
-Promise.all([title.decode(),arena.decode(),ice.decode(),forge.decode(),tide.decode(),shrine.decode()]).then(()=>requestAnimationFrame(loop));
+Promise.all([title.decode(),arena.decode(),ice.decode(),forge.decode(),tide.decode(),shrine.decode(),sand.decode(),storm.decode()]).then(()=>requestAnimationFrame(loop));
