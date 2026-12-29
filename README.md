@@ -8,6 +8,31 @@
 
 ## 玩法
 
+### v0.5 潮汐群島
+
+從主畫面選「潮汐群島」。按 1 至 8 選已解鎖的關卡，或在航線圖按 Enter 前往下一關。選武器後立即出發。每關獨立補給，通關可解鎖下一關。
+
+群島專用的 **L 回潮反彈** 會震開敵人，短暫抵擋傷害，並把附近的敵彈反射回去。也能用滑鼠點畫面右下方施放。反射成功會加快技能恢復。
+
+| 關卡 | 目標 |
+| --- | --- |
+| 01 拾潮碼頭 | 按箭頭撿珍珠，每次帶一顆回中央貝殼。 |
+| 02 破浪棧橋 | 用移動鍵配合空白鍵，依序閃避穿過五個光環。穿環成功會重置閃避。 |
+| 03 燈船海峽 | 在左右兩側的砲火中消滅三波守軍。 |
+| 04 沉錨港灣 | 擊敗巨鉗領主。沿垂直方向離開夾擊範圍。 |
+| 05 楓火參道 | 從中央取火，再順著箭頭點亮四盞石燈。 |
+| 06 霧隱社庭 | 守燈 30 秒。優先攔住紫色噬火靈，漏掉五隻就會失敗。 |
+| 07 赤葉狩場 | 擊倒三位金冠守衛，留意腳下的火陣。 |
+| 08 千狐本殿 | 擊敗九尾祭司。看準分身射擊的時機，按 L 反彈。 |
+
+通關得一星，達到目標時間、受傷不超過兩次各加一星。保留每關的最高星等和最快通關紀錄。初航每新增一星可領兩點星火。初航全破後開啟暴風航線，敵人生命提高 32%，有追蹤隕火，出發時只有一瓶藥水且沒有護盾。暴風的 24 星獨立計算，每新增一星可領三點星火。
+
+### v0.4 無盡遠征
+
+從主畫面選「無盡遠征」。每層選一條路取得強化，每五層挑戰頭目，通過第 3、5、10 層後會永久解鎖新的開局星契。每十層在天穹星臺迎戰觀星者，第 11 層起留意星蝕光帶，第 21 層起會出現交叉光帶。
+
+無盡遠征會自動儲存至選路畫面。戰鬥中離開會保留該層開始前的進度。戰敗或選擇「結算離塔」後領取星火並結束該局。群島和其他遠征都能在保留無盡進度的情況下遊玩。
+
 ### v0.3.1 普攻流暢度更新
 
 按住 J 或滑鼠左鍵會持續攻擊。快速點按時，收招期間會記住下一次攻擊，最多排一擊。命中時移動與攻擊計時照常進行。武器、敵人與命中閃光改用預先繪製的圖像。
@@ -49,12 +74,21 @@
 - index.html 提供畫布，game.js 包含全部遊戲邏輯與像素角色。無需額外安裝套件。
 - weapons 和 relic 控制武器、遺物的基礎數值，boost 計算相鄰格加成，gifts 和 takeRoute 處理鍛爐及分岔。
 - waves 的每個字串是一波怪物，0 是芽怪，1 是蝙蝠，2 是法師，3 是重甲守衛，4 是頭目，5 是晶眼，6 是火靈。enemy 設定生命與移動速度，act 和 bossPattern 控制行為，objective 控制過關條件和增援。
-- maps 和 colors 定義像素圖案與色票。title.webp 是標題插圖，arena.webp、ice.webp、forge.webp 是三個區域的場景，theme.mp3 是配樂。
+- maps 和 colors 定義像素圖案與色票。title.webp 是標題插圖，arena.webp、ice.webp、forge.webp、tide.webp、shrine.webp 是五個區域的場景，theme.mp3 是配樂。
 - 修改後可在解壓縮目錄執行 python pack.py 產生可獨立開啟的 Moonscar.html。此步驟僅需 Python 3。
 
 ## 素材紀錄
 
-標題插圖和三張場景使用 ImageGen 生成。角色、怪物、武器、遺物與戰鬥特效由遊戲程式繪製。配樂由 Sound 生成後轉為 MP3，按鍵與命中音效使用 Web Audio 即時合成。
+標題插圖和五張場景使用 ImageGen 生成。天穹星臺、角色、怪物、武器、遺物與戰鬥特效由遊戲程式繪製。配樂由 Sound 生成後轉為 MP3，按鍵與命中音效使用 Web Audio 即時合成。
+
+<details>
+<summary>潮汐群島場景生成提示詞</summary>
+
+Landscape 16:9. A gorgeous detailed highly polished 16-bit PIXEL ART background for a top-down action JRPG battle. Entire image a single EMPTY rectangular arena seen from high overhead, orthographic top-down view, straight grid axis, no horizon, no perspective, no sky. Crucial: huge flat rectangular unobstructed floor taking up 90% of whole image width and 78% of height, centered. A floating pirate harbor dock in a turquoise lagoon at dusk. EMPTY FLOOR made of rows of dark muted warm weathered wooden planks with subtle details of old nails, and a very faint compass rose painted in center, almost invisible. Narrow bright teal tropical ocean with white pixel surf reflections all around the edges, brass lanterns tied to old timber pilings with ropes, sea stars, red sails, fishing nets around very outer edges. A short wooden gangway goes out at top center. Surrounding elements stay off the floor, only in very thin margins near edges. Keep the center flat, dark and low contrast so characters added later are visible. Luminous highlights at extreme perimeter, rich pixel clusters, moody atmospheric lighting. No characters, no creatures, no obstacles or props on the floor, no UI, HUD, icons, words, symbols, text, lettering, no border.
+
+Landscape 16:9. A gorgeous detailed highly polished 16-bit PIXEL ART background for a top-down action JRPG battle. Entire image a single EMPTY rectangular arena seen from high overhead, orthographic top-down view, straight grid axis, no horizon, no perspective, no sky. Crucial: huge flat rectangular unobstructed floor taking up 90% of whole image width and 78% of height, centered. Hidden Japanese island temple in autumn beneath the moon, a torchlit cliffside shrine. EMPTY FLOOR of dark muted gray indigo slate flagstones with a tiny scattering of dry golden maple leaves and a very faint circular inlay of stylized fox masks. In a thin perimeter at outermost edges, dense banks of scarlet and orange maple leaves, bright warm ornate lanterns hanging from red posts and golden braided ropes, dark blue rocks, shadows, red bridge railings along the bottom edge. Small vermilion torii at top center, short steps. Surrounding elements stay off the floor, only in very thin margins near edges. Keep the center flat, dark and low contrast so characters added later are visible. Luminous highlights at extreme perimeter, rich pixel clusters, moody atmospheric lighting. No characters, no creatures, no obstacles or props on the floor, no UI, HUD, icons, words, symbols, text, lettering, no border.
+
+</details>
 
 <details>
 <summary>新版場景生成提示詞</summary>

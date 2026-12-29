@@ -3,7 +3,8 @@
 const C=document.querySelector('canvas'),g=C.getContext('2d'),PI=Math.PI,T=PI*2,
 {sin,cos,atan2,hypot,max,min,abs,round,floor,random}=Math,rand=(a,b)=>a+random()*(b-a),pick=a=>a[floor(random()*a.length)],clamp=(x,a,b)=>max(a,min(b,x)),dist=(a,b)=>hypot(a.x-b.x,a.y-b.y),aim=(a,b)=>atan2(b.y-a.y,b.x-a.x);
 const cream='#fff4d9',gold='#ffcf74',mint='#83f8de',red='#ff7886',lilac='#d6a7ff',muted='#a3bed0',ink='#081527',font='"Noto Sans TC","Microsoft JhengHei",sans-serif',serif='"Noto Serif TC","PMingLiU",serif';
-let title=new Image,arena=new Image,ice=new Image,forge=new Image;
+let title=new Image,arena=new Image,ice=new Image,forge=new Image,tide=new Image,shrine=new Image;
+tide.src='tide.webp';shrine.src='shrine.webp';
 ice.src='ice.webp';forge.src='forge.webp';
 title.src='title.webp';arena.src='arena.webp';
 const track=new Audio('theme.mp3');track.loop=true;track.volume=.3;
@@ -194,8 +195,8 @@ function boost(){
 
 const rooms=['苔光庭院','徘徊石廊','暮色迴廊','星落花園','寂靜王庭','蝕月祭壇','琉璃冰湖','霜雪長橋','冰鏡神殿','熾鐵工坊','流火深井','焚星熔爐','天穹星臺'];
 const waves=[['0000','0010'],['00110','02011'],['00101'],['102210','300321'],['13021'],['4'],['51015'],['155203','315251','35135'],['4'],['61063'],['61325'],['4'],['4']];
-const bosses={5:'蝕月王  ・  赫冕',8:'冰鏡巫后  ・  凜華',11:'焚星巨像  ・  燼鐵',12:'觀星者  ・  朔瞳'};
-const modes=['十二層遠征','冰湖遠征','頭目連戰','無盡遠征'];
+const bosses={5:'蝕月王  ・  赫冕',8:'冰鏡巫后  ・  凜華',11:'焚星巨像  ・  燼鐵',12:'觀星者  ・  朔瞳',16:'巨鉗領主  ・  銅錨',20:'九尾祭司  ・  丹霞'};
+const modes=['十二層遠征','冰湖遠征','頭目連戰','無盡遠征','潮汐群島'];
 let mode=0;
 // The endless expedition stores its depth separately from the arena artwork index.
 const trials={
@@ -452,8 +453,301 @@ function trailStats(){
  });
  button(390,460,180,41,'回到背包',()=>change('bag'),true)
 }
+
+// Tidal islands. Routes, records and rewards are separate from the endless save.
+const islands=[
+ ['拾潮碼頭','歸港','撿起三顆珍珠，逐一送回中央貝殼。',20,'00112','pearl'],
+ ['破浪棧橋','穿環','按方向和空白鍵，依序閃過五個光環。',17,'11051','gates'],
+ ['燈船海峽','砲戰','清除三波守軍，按 L 將砲彈反射回去。',30,'13012','cannon'],
+ ['沉錨港灣','王座','擊敗巨鉗領主，小心鉗擊和側面砲火。',28,'4','crab'],
+ ['楓火參道','傳燈','從中央取火，依序點亮四盞石燈。',22,'12511','lantern'],
+ ['霧隱社庭','守燈','守住中央燈火 30 秒，阻擋紫色噬火靈。',30,'01','guard'],
+ ['赤葉狩場','追獵','擊倒三位金冠守衛，躲開追蹤火陣。',32,'1032','hunt3'],
+ ['千狐本殿','王座','擊敗九尾祭司，辨認分身射出的交叉火線。',38,'4','kitsune']
+];
+let port=0, tempest=false;
+const voyage=()=>meta.isles?.[tempest?1:0]||[];
+const navigable=i=>i===0||!!voyage()[i-1];
+const scoreSea=()=>voyage().reduce((n,o)=>n+(o?.stars||0),0);
+const isBoss=i=>i===3||i===7;
+function chart(){
+ mode=4;change('chart')
+}
+function launch(i){
+ if(!navigable(i))return msg('先通過前一關即可解鎖');
+ port=i;change('choose')
+}
+function seaMap(){
+ const pages=voyage();
+ const active=pages.findIndex(x=>!x);
+ const next=active<0?min(7,pages.length):active;
+ panel(33,22,894,496,'#071428de','#8a7858',13);
+ text('潮 汐 群 島',480,72,32,cream,'center',900,serif);
+ text((tempest?'暴風航線':'初航')+'　◆　'+scoreSea()+' / 24 星　◆　'+(tempest?'敵人耐力提高、隕火追擊、無起始護盾':meta.isles?.[0]?.[7]?'暴風航線已解鎖':'通過第八關可開啟暴風航線'),480,105,14,gold);
+ for(let row=0;row<2;row++){
+  let y=139+row*143;
+  for(let j=0;j<4;j++){
+   let i=row*4+j,x=68+j*209,c=row?gold:mint,w=196,h=126;
+   let rec=pages[i],open=navigable(i),b=hit(x,y,w,h);
+   buttons.push({x,y,w,h,action:()=>launch(i)});
+   panel(x,y,w,h,b?'#224051':row?'#2c1c30':'#0e2d40',b?gold:open?c:'#536078',8);
+   g.save();g.beginPath();g.rect(x+5,y+5,w-10,47);g.clip();
+   g.globalAlpha=open?.98:.38;g.drawImage(row?shrine:tide,x+4,y+4,w-8,101);
+   rect(x+4,y+4,w-8,49,'#030c1759');g.restore();
+   let X=x+w/2;
+   text('0'+(i+1)+'　'+islands[i][0],X,y+31,17,open?cream:muted,'center',800,serif,3);
+   text(islands[i][1]+'　·　'+(rec?(rec.best/10).toFixed(1)+' 秒':open?'可挑戰':'未解鎖'),X,y+74,14,open?c:muted);
+   for(let k=0;k<3;k++)star(X+(k-1)*25,y+103,9,k<(rec?.stars||0)?gold:'#516278')
+  }
+ }
+ let h=buttons.findIndex(inside),i=focus>=0&&focus<8?focus:h>=0?h:next;
+ text(islands[i][2]+'　◆　目標 '+islands[i][3]+' 秒',480,430,14,cream);
+ button(82,456,195,40,'返回主畫面',()=>change('title'));
+ button(382,456,196,40,tempest?'切回初航':'暴風航線',()=>{
+  if(!meta.isles?.[0]?.[7])return msg('初航第八關通關後開放');
+  tempest=!tempest;chart()
+ });
+ button(682,456,195,40,'前往第 '+(next+1)+' 關',()=>launch(next),true)
+}
+function seaEnd(win){
+ won=win;const v=run.sea,level=islands[port];
+ v.time=Math.ceil((v.clock??run.timer)*10-1e-7);
+ v.badges=win?1+Number(v.time<=level[3]*10)+Number(v.hits<=2):0;
+ run.stars=0;
+ if(win){
+  meta.isles??=[[],[]];
+  let rec=voyage()[port],stars=max(v.badges,rec?.stars||0);
+  run.stars=(stars-(rec?.stars||0))*(tempest?3:2);
+  meta.isles[+tempest][port]={stars,best:min(v.time,rec?.best??Infinity)};
+  meta.stars+=run.stars;save()
+ }
+ change('end');fx(win?450:211,win?1270:55,.6)
+}
+function seaResults(){
+ const v=run.sea;
+ head(won?port===7?'群 島 重 明':'航 程 完 成':'挑 戰 結 束',islands[port][0]+'　◆　'+(tempest?'暴風航線':'初航')+'　◆　'+weapons[run.w][1]);
+ panel(236,148,488,249);
+ for(let i=0;i<3;i++){let x=390+90*i,c=i<v.badges?gold:'#384d66';glow(x,204,46,c+'61');star(x,204,26,c)}
+ text('用時 '+(v.time/10).toFixed(1)+' 秒 ／ 目標 '+islands[port][3]+' 秒',480,263,16,v.time<=islands[port][3]*10?mint:cream);
+ text('受傷 '+v.hits+' 次 ／ 目標 2 次以內',480,297,16,v.hits<=2?mint:cream);
+ text(won?'獲得 '+run.stars+' 星火　◆　航線星數 '+scoreSea()+' / 24':v.flame===0?'燈火熄滅了，優先擊倒紫色噬火靈。':'按 L 反射身邊的子彈並短暫無敵。',480,353,15,gold);
+ button(149,431,207,43,won&&port<7?'前往下一關':'重新挑戰',()=>{if(won&&port<7)port++;start(run.w)},true);
+ button(378,431,202,43,'重選武器',()=>change('choose'));
+ button(602,431,206,43,'返回航線圖',chart)
+}
+const hearth={x:480,y:284};
+function readySea(){
+ const level=islands[port];
+ run.task=level[5];run.set=port===2?['13012','521131','325231']: [level[4]];
+ run.sea={hits:0,cd:0,flame:5,carry:false,spawn:1.2,salvo:2,storm:2.3,side:1,images:[],pulse:0};
+ run.nodes=[];run.coins=0;
+ if(port===0)run.nodes=[[148,165],[806,269],[190,411]];
+ if(port===1)run.nodes=[[755,360],[754,152],[263,162],[163,385],[525,391]];
+ if(port===4)run.nodes=[[173,169],[786,397],[793,168],[173,403]];
+ run.nodes=run.nodes.map(([x,y])=>({x,y,q:0}));
+ if(tempest){p.shield=0;p.pots=1}
+ if(port===1)p.dc=0
+}
+function parry(){
+ let v=run.sea;
+ if(v.cd>0||run.wait)return;
+ p.inv=max(.32,p.inv);v.cd=3.8;v.pulse=.36;
+ sweep(p,0,PI,131,stats.dmg*1.45,mint,230);
+ burst(p.x,p.y,mint,25,188);fx(305,1020,.25,.06,'triangle')
+}
+function seaTick(dt){
+ const v=run.sea;
+ v.cd=max(0,v.cd-dt);
+ if(v.pulse>0){
+  v.pulse-=dt;
+  for(let s of shots){
+   if(s.t<=0||s.kind!=='foe'||dist(s,p)>140)continue;
+   let e=nearest(s);
+   s.a=e?aim(s,e):s.a+PI;s.v=550;s.d=stats.dmg*1.9;s.kind='arrow';s.r=9;s.t=1.8;
+   s.x0=s.x;s.y0=s.y;burst(s.x,s.y,mint,6);v.cd=min(v.cd,1.4)
+  }
+ }
+ v.images=v.images.filter(o=>(o.life-=dt)>0);
+ for(let o of v.images)if(!o.fired&&o.life<=.35){
+  o.fired=true;
+  for(let i=-1;i<=1;i++)shot(o,o.a+i*.2,215,12,'foe',6,5)
+ }
+ if((tempest||port===6)&&(v.storm-=dt)<=0){
+  danger(p.x,p.y,54,1.1);v.storm=tempest?2.3:3.3
+ }
+ if([1,2,3].includes(port)&&(v.salvo-=dt)<=0){
+  v.salvo=port===3?3.2:2.5;v.side*=-1;
+  let skip=floor(rand(0,7));
+  for(let i=0;i<7;i++)if(i!==skip)shot({x:v.side===1?56:904,y:126+i*53},v.side===1?0:PI,154,12,'foe',7,6)
+ }
+ if(port===5&&(v.spawn-=dt)<=0&&run.timer<28){
+  v.spawn=run.timer>16?1.65:2.15;
+  const a=rand(0,T);
+  for(let j=0;j<(run.timer>12?2:1);j++){
+   let b=a+j*PI;
+   enemy(7,480+cos(b)*389,284+sin(b)*175)
+  }
+ }
+}
+function seaObjective(dt){
+ const v=run.sea,t=run.task,n=run.nodes[run.count];
+ if(t==='crab'||t==='kitsune')return !enemies.some(e=>e.t===4);
+ if(t==='cannon')return !enemies.length;
+ if(t==='guard'){if(run.timer>=30-1e-8){v.clock=30;return true}return false}
+ if(t==='hunt3'){
+  if(!enemies.some(e=>e.marked)){
+   if(++run.count===3)return true;
+   spawn('31');markHunter()
+  }
+  return false
+ }
+ if((run.reinforce-=dt)<=0){
+  if(enemies.length<6)spawn(pick(['01','21','15']));
+  run.reinforce=4
+ }
+ function collect(){
+  n.q=1;run.count++;v.carry=false;burst(p.x,p.y,gold,17);fx(380,660+run.count*86,.23);
+  if(t==='gates')p.dc=0
+ }
+ if(t==='gates'){
+  if((p.dash||p.follow>.14)&&dist(p,n)<43)collect()
+ }else{
+  let pickup=t==='pearl'?n:hearth,dest=t==='pearl'?hearth:n;
+  if(!v.carry&&dist(p,pickup)<39){v.carry=true;fx(560,872,.13);burst(p.x,p.y,mint)}
+  if(v.carry&&dist(p,dest)<47)collect()
+ }
+ return run.count>=run.nodes.length
+}
+function markHunter(){
+ let e=enemies.find(e=>e.t===3&&e.hp>0);
+ e.marked=e.elite=true;e.r=24;e.hp=e.max=530+180*run.count
+}
+function guardSpirit(e,dt){
+ let a=aim(e,hearth);e.x+=cos(a)*dt*e.spd;e.y+=sin(a)*dt*e.spd;
+ if(dist(e,hearth)<28){
+  e.hp=0;burst(e.x,e.y,red,18);fx(155,40,.28);
+  if(--run.sea.flame===0)finish(false)
+ }
+ bound(e)
+}
+function islandBossAI(e,fast){
+ let v=run.sea;
+ e.cool=fast?1.83:2.05;e.mode='rest';e.action=.68;
+ if(port===3){
+  if(e.phase%3===1){
+   for(let sign of [-1,1]){
+    for(let i=0;i<4;i++)danger(clamp(p.x+sign*(165-i*54),82,879),p.y,53,.76+i*.17)
+   }
+  }else if(e.phase%3===2){
+   for(let k=-3;k<=3;k++)shot(e,e.aim+k*.31,148,13,'foe',8,5);
+   if(fast)ring(e,12,e.z,98)
+  }else{e.mode='wind';e.action=.79}
+ }else if(e.phase%3===1){
+  let n=fast?5:3;
+  for(let i=0;i<n;i++){
+   let a=T*i/n+e.z,o={x:480+354*cos(a),y:285+157*sin(a),life:1.32};
+   o.a=aim(o,p);v.images.push(o)
+  }
+ }else if(e.phase%3===2){
+  burst(e.x,e.y,lilac,21);e.x=p.x>480?226:734;e.y=p.y>284?192:378;
+  e.spawn=.35;e.mode='nova';e.action=.72;e.aim=aim(e,p)
+ }else{
+  for(let i=0;i<8;i++){let a=i*PI/4;danger(p.x+105*cos(a),p.y+105*sin(a),45,.94)}
+  danger(p.x,p.y,57,1.75);e.mode='wind';e.action=.87
+ }
+}
+function islandBoss(e,x,y){
+ let a=sin(e.z*5);
+ if(port===3){
+  glow(x,y,68,'#f3504252');
+  for(let d of [-1,1]){
+   g.save();g.translate(x,y);g.scale(d,1);
+   for(let j=0;j<3;j++){
+    let Y=6+j*9;
+    path([[19,Y-8],[48-j*6,Y-7],[55-j*7,Y+9+a*4],[44-j*6,Y+1],[19,Y+4]],'#8d2940');
+    line(22,Y-7,47-j*6,Y-6,gold,3)
+   }
+   g.translate(49,-12+a*4);g.rotate(.16*a);
+   path([[-13,16],[-25,-3],[-19,-29],[-3,-5],[14,-35],[24,-1],[13,16]],ink);
+   path([[-11,13],[-21,-4],[-18,-19],[-4,1],[13,-24],[20,0],[9,13]],'#ff6744');
+   line(2,-3,12,-21,'#ffcb71',4);g.restore()
+  }
+  sprite('bud',x,y-5,4.2,false,{G:'#ffb445',h:'#e85126',H:'#a02338',m:cream});
+  sprite('crown',x,y-36,2.4)
+ }else{
+  glow(x,y,99,'#eb5a8daa');
+  for(let i=-4;i<=4;i++){
+   g.save();g.translate(x,y+12);g.rotate(i*.38+sin(e.z*3+i)*.06);g.translate(0,-50+sin(i+e.z*3)*3);g.rotate(.3);
+   sprite('tail',0,0,4.15,i>0,{o:'#f7b6bd',O:'#cc385b',w:'#fff2bc'});g.restore()
+  }
+  sprite('fox',x,y-2,3.6,false,{o:'#fff8db',O:'#f17777',a:'#eeaba8',t:'#da3c52',m:gold,B:'#6f193b',b:'#a5163b'});
+  sprite('gem',x,y-17,1.2,false,{m:red,t:'#ca1659',T:'#ab0f63'})
+ }
+}
+function islandScene(){
+ const v=run.sea,n=run.nodes[run.count],t=run.task;
+ if(v.pulse>0){circle(p.x,p.y,140,mint,2);circle(p.x,p.y,140*(1-v.pulse/.36),cream,3)}
+ for(let o of v.images){
+  g.save();g.globalAlpha=min(.75,o.life*2);
+  sprite('fox',o.x,o.y,2.5,false,ghostPal);
+  if(!o.fired)line(o.x,o.y,o.x+cos(o.a)*320,o.y+sin(o.a)*320,red,1.6);
+  g.restore()
+ }
+ if(t==='hunt3')for(let e of enemies)if(e.marked){
+  sprite('crown',e.x,e.y-50,1.8);circle(e.x,e.y+10,30,gold,1.8,.53)
+ }
+ if(t==='guard'||t==='lantern'||t==='pearl'){
+  glow(480,284,63,'#ffca7370');circle(480,284,40,gold,2);
+  if(t==='pearl'){
+   for(let i=-3;i<=3;i++)line(480,298,480+sin(i*.36)*24,298-30*cos(i*.36),cream,4);
+   circle(480,289,9,mint);if(v.carry)text('送回貝殼',480,231,13,gold,'center',700,font,4)
+  }else{
+   sprite('fire',480,284,3.5);
+   if(t==='guard')for(let i=0;i<5;i++)diamond(448+i*16,318,6,i<v.flame?gold:'#583445');
+   else text('取火',480,231,14,gold,'center',700,font,4)
+  }
+ }
+ if(!n)return;
+ for(let node of run.nodes){
+  let {x,y,q}=node,active=n===node,c=active?mint:'#8491a2';
+  if(t==='lantern'){
+   rect(x-6,y+7,12,18,ink);panel(x-14,y-16,28,32,q?'#c34b26':ink,q?gold:c);
+   if(q)sprite('fire',x,y,1.9)
+  }else if(t==='pearl'&&!q&&(!active||!v.carry)){
+   glow(x,y,36,'#55f3f679');circle(x,y,14,ink);circle(x,y,11,'#83c6ff');circle(x-3,y-4,6,cream)
+  }
+  if(!q){
+   if(t==='gates'){circle(x,y,40,c,active?4:1);circle(x,y,34,c,1)}
+   if(active&&t!=='gates'&&(!v.carry||t==='lantern'))circle(x,y,32+sin(time*5)*3,mint,2.5);
+   if(t!=='pearl'||!active||!v.carry)text(run.nodes.indexOf(node)+1,x,t==='gates'?y:y-39,16,c,'center',850,font,4)
+  }
+ }
+ let target=t==='gates'||(t==='pearl'?!v.carry:v.carry)?n:hearth;
+ let a=aim(p,target);
+ if(dist(p,target)>44){
+  g.save();g.translate(p.x,p.y);g.rotate(a);
+  path([[35,-9],[50,0],[35,9],[39,0]],mint);g.restore()
+ }
+ if(v.carry){if(t==='lantern')sprite('fire',p.x,p.y-41,1.9);else circle(p.x,p.y-41,9,cream)}
+}
+function islandHud(){
+ const v=run.sea,t=run.task;
+ if(!isBoss(port)){
+  panel(287,12,386,49);
+  text('0'+(port+1)+'  '+islands[port][0],304,35,16,gold,'left');
+  const tip={pearl:v.carry?'送回中央':'取珍珠',lantern:v.carry?'點亮石燈':'中央取火',gates:'閃避穿環',hunt3:'金冠守衛',cannon:'砲戰波次'};
+  let progress=t==='guard'?'燈火 '+v.flame+'　守住 '+Math.ceil(max(0,30-run.timer))+' 秒':tip[t]+'　'+(t==='cannon'?run.wave:run.count)+' / '+(run.nodes.length||3);
+  text(progress,656,35,15,cream,'right')
+ }
+ text((tempest?'暴風　':'')+run.timer.toFixed(1)+' 秒　◆　受傷 '+v.hits+' 次',480,77,13,cream,'center',800,font,4);
+ let lit=hit(753,493,131,37);
+ buttons.push({x:753,y:493,w:131,h:37,action:parry});
+ panel(753,493,131,37,lit?'#193f50':'#0a1a31',v.cd?'#536787':mint);
+ text('L　'+(v.cd?v.cd.toFixed(1)+' 秒':'回潮反彈'),818,511,14,v.cd?muted:mint);
+ if(run.timer<4)text(islands[port][2],480,467,14,cream,'center',700,font,4)
+}
 function start(w){
- run={w,mode,f:[0,6,5,0][mode],cleared:0,kills:0,bonus:0,hard:false,art:-1,charm:-1,coins:0,bag:Array(12).fill(null),elapsed:0,stars:0,boon:[]};
+ run={w,mode,f:[0,6,5,0,13+port][mode],cleared:0,kills:0,bonus:0,hard:false,art:-1,charm:-1,coins:0,bag:Array(12).fill(null),elapsed:0,stars:0,boon:[]};
  run.bag[5]=5;run.bag[6]=w===1?1:0;
  p={r:11,hp:100+meta.level[0]*10,pots:1+meta.level[2],face:1,ang:0,walk:0};
  if(mode){
@@ -465,13 +759,17 @@ function start(w){
 }
 function room(){
  change('play');Object.assign(p,{swing:null,follow:0,step:0,trail:0,shield:run.charm===1?2:0,queued:false,x:480,y:329,inv:1.25,cd:0,dc:0,dash:0,atk:0,anim:0,combo:0,delay:0,burst:0});
- ghosts=[];flashes=[];enemies=[];shots=[];hazards=[];particles=[];slashes=[];words=[];run.wave=0;run.timer=0;run.wait=0;run.set=[...waves[run.f]];if(run.hard)run.set.push(pick(["32103","23311","13032"]));shake=0;
+ ghosts=[];flashes=[];enemies=[];shots=[];hazards=[];particles=[];slashes=[];words=[];run.wave=0;run.timer=0;run.wait=0;run.set=run.mode===4?[]:[...waves[run.f]];if(run.hard)run.set.push(pick(["32103","23311","13032"]));shake=0;
  let f=run.f;
  run.task=([2,9].includes(f)?'seal':[4,10].includes(f)?'survive':f===6?'collect':'fight');
  run.goal=f===4?20:28;run.reinforce=4;run.storm=2.5;run.count=0;
  if(run.mode===3)prepareTrail();
- spawn();if(run.task==='hunt')beginHunt();
+ if(run.mode===4)readySea();
+ spawn();if(run.task==='hunt3')markHunter();
+ if(run.mode!==4){
+ if(run.task==='hunt')beginHunt();
  run.nodes=(run.task==='seal'?[[210,348],[480,165],[750,348]]:run.task==='collect'?[[156,186],[294,389],[468,139],[643,367],[803,191],[826,424],[136,415]]:[]).map(([x,y])=>({x,y,q:0}));
+ }
  if(run.boon.includes(1))p.shield+=run.boon.filter(i=>i===1).length
 
 }
@@ -486,17 +784,18 @@ function spawn(a=run.set[run.wave++]){
 }
 function enemy(t,x,y){
  let elite=run.hard&&run.wave===3;
- let hp=t===4?({5:1830,8:2460,11:3280,12:2950})[run.f]:round([46,38,66,121,0,74,56][t]*(1+run.f*.13)*(elite?1.3:1));
+ let hp=t===4?({5:1830,8:2460,11:3280,12:2950,16:4400,20:5300})[run.f]:round([46,38,66,121,0,74,56,32][t]*(1+(run.mode===4?port:run.f)*.13)*(elite?1.3:1));
+ if(run.mode===4&&tempest)hp=round(hp*1.32);
  if(t===4&&run.mode===2)hp=round(hp*2.25);
  if(run.mode===3){
   let depth=run.cleared;
   let scale=t===4?1+depth*.15+depth*depth*.005:1+depth*.14+depth*depth*.003;
   hp=round(hp*scale/(t===4?1:1+run.f*.09))
  }
- enemies.push({elite,x,y,t,hp,max:hp,r:[14,13,15,20,33,15,16][t],spd:[49,84,40,37,33,36,54][t]+run.f*3,cool:rand(.65,1.7),z:rand(0,T),spawn:.65,flash:0,mode:'',action:0,phase:0,aim:0,kx:0,ky:0})
+ enemies.push({elite,x,y,t,hp,max:hp,r:[14,13,15,20,33,15,16,13][t],spd:[49,84,40,37,33,36,54,32][t]+(run.mode===4?port:run.f)*3,cool:rand(.65,1.7),z:rand(0,T),spawn:.65,flash:0,mode:'',action:0,phase:0,aim:0,kx:0,ky:0})
 }
 function finish(win){
- if(screen!=='play')return;if(run.mode===3)return bankTrail(false);won=win;run.stars=run.bonus+run.cleared+(win?5:1)+floor(run.kills/12);
+ if(screen!=='play')return;if(run.mode===4)return seaEnd(win);if(run.mode===3)return bankTrail(false);won=win;run.stars=run.bonus+run.cleared+(win?5:1)+floor(run.kills/12);
  meta.stars+=run.stars;if(!run.mode){meta.best=max(meta.best,run.f+1);if(win)meta.wins++}
  if(win&&run.mode===2)meta.rush=min(meta.rush||Infinity,Math.ceil(run.elapsed));save();
  change('end');fx(win?390:195,win?1080:38,.75,.09)
@@ -512,7 +811,7 @@ function bound(e){e.x=clamp(e.x,51+e.r,909-e.r);e.y=clamp(e.y,85+e.r,487-e.r)}
 function hurt(n){
  if(p.inv>0||p.hp<=0)return;
  if(run.mode===3)n=round(n*(1+floor(run.cleared/5)*.12));
- if(p.shield>0){p.shield--;p.inv=.88;burst(p.x,p.y,mint,22);word(p.x,p.y-30,'格擋',mint);fx(893,350,.2);return}p.hp=max(0,p.hp-n);p.inv=.88;shake=6;fx(170,31,.28,.075,'sawtooth');burst(p.x,p.y,red,16);word(p.x,p.y-33,'−'+n,red,20);
+ if(p.shield>0){p.shield--;p.inv=.88;burst(p.x,p.y,mint,22);word(p.x,p.y-30,'格擋',mint);fx(893,350,.2);return}if(run.mode===4)run.sea.hits++;p.hp=max(0,p.hp-n);p.inv=.88;shake=6;fx(170,31,.28,.075,'sawtooth');burst(p.x,p.y,red,16);word(p.x,p.y-33,'−'+n,red,20);
  if(!p.hp)finish(false)
 }
 function damage(e,d,ang,k=0,chain=true){
@@ -751,6 +1050,7 @@ function astralPattern(e,fast){
 function bossPattern(e,fast){
  let phase=e.phase%3;
  e.mode='rest';e.action=.72;
+ if(run.mode===4)return islandBossAI(e,fast);
  if(run.f===12)return astralPattern(e,fast);
  if(run.f===8){
   if(phase===1){
@@ -790,6 +1090,7 @@ function act(e,dt){
  let {t}=e,d=dist(e,p),a=aim(e,p),fast=e.hp<e.max*.5;e.z+=dt;e.flash-=dt;e.cool-=dt;
  if(e.spawn>0){e.spawn-=dt;return}
  e.x+=e.kx*dt;e.y+=e.ky*dt;e.kx*=Math.exp(-10*dt);e.ky*=Math.exp(-10*dt);
+ if(t===7)return guardSpirit(e,dt);
  if(e.mode){
  e.action-=dt;
  if(e.mode==='rush'){e.x+=cos(e.aim)*dt*412;e.y+=sin(e.aim)*dt*412;if(d<e.r+12)hurt(t===4?21:14);if(e.action<=0){e.mode='rest';e.action=.55}}
@@ -857,6 +1158,7 @@ function advance(dt){
   if(!(m.x||m.y)||cos(m.a-p.stepA)>.3){p.x+=cos(p.stepA)*step;p.y+=sin(p.stepA)*step}
  }
  bound(p);
+ if(run.mode===4&&!run.wait)seaTick(dt);
  if(run.mode===3&&!run.wait){eclipse(dt);if(screen!=='play')return;companions(dt)}
  if(p.castBuffer>0&&!p.cd)skill();
  if((held||keys.KeyJ||p.buffer>0)&&!p.atk&&!p.dash)attack();
@@ -910,13 +1212,15 @@ function advance(dt){
  words=words.filter(o=>{o.y-=dt*45;return(o.t-=dt)>0});slashes=slashes.filter(o=>(o.t-=dt)>0);
  enemies=enemies.filter(e=>e.hp>0);
  if(objective(dt)){
+ if(run.mode===4&&!run.wait&&run.wave===run.set.length)run.sea.clock??=run.timer;
  shots=[];hazards=[];enemies=[];run.wait+=dt;
  if(run.wait>.76){
   run.wait=0;
   if(run.wave<run.set.length)spawn();
   else{
    run.cleared++;if(run.hard)run.bonus+=3;
-   if(run.mode===3)clearTrail();
+   if(run.mode===4)finish(true);
+   else if(run.mode===3)clearTrail();
    else if(run.f===11)finish(true);
    else if(bosses[run.f]){run.bonus+=2;heal(45);change('camp');fx(420,1240,.55)}
    else{change('loot');roll();fx(430,926,.3)}
@@ -927,6 +1231,7 @@ function advance(dt){
 // A completed objective stays latched during the short transition.
 function objective(dt){
  if(run.wait>0)return true;
+ if(run.mode===4)return seaObjective(dt);
  let {task,f,nodes}=run;
  if(run.mode===3&&trailLogic(dt))return true;
  if(bosses[f])return !enemies.some(e=>e.t===4);
@@ -1012,7 +1317,9 @@ function drawEnemy(e){
  g.save();g.translate(x+d*8,y);g.scale(d,1);g.rotate(sin(e.z*16)*.51);sprite('wing',9,-4,1.8,true);g.restore()}
  }
  if(e.elite){glow(x,y,42,'#ffa53188');star(x,y-e.r-17,6,gold)}
- if(t===4&&run.f===12)astralBoss(x,y+b,e);
+ if(t===4&&run.mode===4)islandBoss(e,x,y+b);
+ else if(t===7){glow(x,y,34,'#c63dff99');sprite('fire',x,y+b,2.6,false,{r:'#c392ff',R:'#933ff1',o:'#8b4fc2',a:'#e5c9ff',g:'#eeccff'})}
+ else if(t===4&&run.f===12)astralBoss(x,y+b,e);
  else if(t===4&&run.f===8){
   glow(x,y,84,'#6defff88');
   for(let i=0;i<5;i++){
@@ -1260,17 +1567,18 @@ function stage(){
  if(cacheNumber!==run.f){
  floorCache=document.createElement('canvas');floorCache.width=1672;floorCache.height=941;
  let bg=floorCache.getContext('2d');cacheNumber=run.f;
- if(run.f===12)skyFloor(bg);else{
+ if(run.mode===4){bg.filter=['none','hue-rotate(12deg)','hue-rotate(-18deg)','saturate(1.3)','none','hue-rotate(-24deg)','hue-rotate(22deg)','saturate(1.25)'][port];bg.drawImage(port<4?tide:shrine,0,0,1672,941)}
+ else if(run.f===12)skyFloor(bg);else{
  bg.filter=['none','hue-rotate(30deg)','hue-rotate(74deg)','hue-rotate(-36deg)','hue-rotate(114deg)','hue-rotate(145deg) saturate(1.3)','none','hue-rotate(-22deg)','hue-rotate(24deg)','none','hue-rotate(-15deg)','saturate(1.35)'][run.f];
  bg.drawImage(run.f<6?arena:run.f<9?ice:forge,0,0,1672,941)}}g.drawImage(floorCache,0,0,960,540);
- if(run.f<6||run.f===12)motes();
+ if(run.f<6||run.f===12||run.mode===4)motes();
  else for(let i=0;i<(meta.light?22:75);i++){
   let y=(i*381+time*(25+i%39))%540;
   let x=(25+i*157+sin(time+i)*16)%960;
   if(run.f<9)circle(x,y,1+i%3*.45,'#e4f7ff91');
   else rect(x,540-y,2,i%4+1,i%3?'#ff984989':'#ffd562b5')
  }
- drawNodes();
+ if(run.mode===4)islandScene();else drawNodes();
  if(run.mode===3){drawRays();drawTrail()}
  for(let h of hazards){
  let c=h.friendly?lilac:red;circle(h.x,h.y,h.r,c+'3d');circle(h.x,h.y,h.r,c,2);circle(h.x,h.y,h.r*(1-h.t/h.max),c+'66');star(h.x,h.y,10,c)
@@ -1290,7 +1598,7 @@ function hud(){
  if(bosses[run.f]){
  let e=enemies.find(e=>e.t===4);
  if(e){panel(307,12,346,51);text(bosses[run.f],480,29,15,gold);rect(321,44,318,8,'#401c38');rect(321,44,318*e.hp/e.max,8,'#f15679')}
- }else{
+ }else if(run.mode!==4){
   panel(302,12,356,49);text(String(run.mode===3?run.cleared+1:run.f+1).padStart(2,'0')+'   '+rooms[run.f],321,35,16,gold,'left');
   let label={guide:'跟隨白狐',hunt:'金冠精英',seal:'點亮法陣',collect:'拾取晶石',survive:'生存倒數',fight:run.hard?'密道':'清敵波次'}[run.task];
   let progress=run.task==='hunt'?(run.wait?'1 / 1':'0 / 1'):run.task==='guide'?Math.ceil(max(0,12-run.escort))+' 秒':run.task==='survive'?Math.ceil(max(0,run.goal-run.timer))+' 秒':run.nodes.length?run.count+' / '+run.nodes.length:run.wave+' / '+run.set.length;
@@ -1307,12 +1615,13 @@ function hud(){
  text(cd>.36&&i?cd.toFixed(1)+' s':name,x+81,511,13,cd?muted:cream);
  if(cd)rect(x+6,526,114*clamp(1-cd/total,0,1),2,mint)
  });
+ if(run.mode===4)islandHud();
  if(!run.mode&&run.f===0&&run.timer<6){text('WASD 移動　按住 J 自動瞄準攻擊　空白鍵閃避',480,466,13,cream,'center',700,font,4)}
 }
 
 
 function home(){
- text('v0.4',925,517,12,cream,'right',600,font,3);
+ text('v0.5',925,517,12,cream,'right',600,font,3);
  let x=237;
  g.save();g.shadowColor='#010514';g.shadowBlur=18;g.shadowOffsetY=6;
  let fill=g.createLinearGradient(0,126,0,211);fill.addColorStop(0,'#fffbea');fill.addColorStop(.53,'#fff0c6');fill.addColorStop(1,'#e0a052');
@@ -1321,8 +1630,9 @@ function home(){
  ornament(x,95,83);text('M O O N S C A R',x,233,18,gold,'center',600,'Georgia,serif');
  button(117,269,240,45,'開 始 遠 征',()=>change('modes'),true,18);
  button(117,325,240,41,meta.trail?'繼續無盡　·　第 '+(meta.trail.cleared+1)+' 層':'無 盡 遠 征',endless);
- button(117,377,240,39,'星 火 祝 福',()=>change('meta'));
- button(117,427,240,39,'操 作 指 南',()=>{helpFrom='title';change('guide')});
+ button(117,377,240,39,'潮 汐 群 島　·　八 關',chart,false,15);
+ button(117,427,115,39,'星火祝福',()=>change('meta'),false,14);
+ button(242,427,115,39,'操作指南',()=>{helpFrom='title';change('guide')},false,14);
  button(784,20,72,33,meta.mute?'靜音':'音效 開',toggle,false,12);
  button(866,20,73,33,'全螢幕',full,false,12);
  text('遠征 '+meta.best+' 層　◆　通關 '+meta.wins+' 次　◆　無盡 '+(meta.depth||0)+' 層　◆　星火 '+meta.stars,x,492,12,cream,'center',600,font,3);
@@ -1353,9 +1663,9 @@ function selectMode(){
  button(502,455,200,40,'返回主畫面',()=>change('title'))
 }
 function selectWeapon(){
- head('選 擇 武 器',modes[mode]+'　◆　'+(mode===3?oaths[oath][1]+'星契　·　已裝備第一項武器強化。':mode?'已裝備守夜護盾與第一項武器強化。':'穿越庭院、冰湖與熔爐，擊敗焚星巨像。'));
+ head('選 擇 武 器',modes[mode]+'　◆　'+(mode===4?islands[port][0]+'　·　L 回潮反彈，反射成功縮短冷卻。':mode===3?oaths[oath][1]+'星契　·　已裝備第一項武器強化。':mode?'已裝備守夜護盾與第一項武器強化。':'穿越庭院、冰湖與熔爐，擊敗焚星巨像。'));
  weapons.forEach(([icon,n,a,b,d,e,,,,c],i)=>card(i,icon,n,a,b,'K  ·  '+d,e,c,()=>start(i)));
- button(392,455,176,40,mode===3?'重選星契':'重選遠征',()=>change(mode===3?'oaths':'modes'));
+ button(392,455,176,40,mode===4?'返回航線圖':mode===3?'重選星契':'重選遠征',()=>change(mode===4?'chart':mode===3?'oaths':'modes'));
 }
 function chooseLoot(){
  head('第 '+(run.f+1)+' 層完成',(run.hard?'密道獎勵 ＋3 星火　':'')+'選一件遺物放進背包，或放棄獎勵回復生命。');
@@ -1408,14 +1718,15 @@ function guide(){
  button(390,455,180,41,'返回',()=>change(helpFrom),true)
 }
 function pauseMenu(){
- head('暫 停',(run.mode===3?'無盡遠征　':'')+'第 '+(run.mode===3?run.cleared+1:run.f+1)+' 層　・　'+rooms[run.f]);
+ head('暫 停',run.mode===4?islands[port][0]+'　◆　'+islands[port][2]:(run.mode===3?'無盡遠征　':'')+'第 '+(run.mode===3?run.cleared+1:run.f+1)+' 層　・　'+rooms[run.f]);
  button(355,153,250,44,'繼續遠征',()=>change('play'),true);
  button(355,210,250,40,'遺物背包',()=>openBag('pause'));
  button(355,263,250,40,'操作指南',()=>{helpFrom='pause';change('guide')});
  button(355,316,119,40,meta.mute?'音效 關':'音效 開',toggle);
  button(486,316,119,40,meta.shake?'震動 開':'震動 關',()=>{meta.shake=!meta.shake;save()});
  button(355,369,250,40,meta.light?'效能模式　開  ·  720p':'效能模式　關  ·  1080p',()=>{meta.light=!meta.light;save()});
- if(run.mode===3)button(355,437,250,40,'回主畫面 · 保留層前存檔',()=>{if(saved)change('title');else msg('目前無法保存進度')});
+ if(run.mode===4)button(355,437,250,40,'退出本關 · 返回航線圖',chart);
+ else if(run.mode===3)button(355,437,250,40,'回主畫面 · 保留層前存檔',()=>{if(saved)change('title');else msg('目前無法保存進度')});
  else button(355,437,250,40,'放棄本次遠征',()=>change('confirm'))
 }
 function confirmExit(){
@@ -1423,6 +1734,7 @@ function confirmExit(){
  button(308,302,157,40,'繼續遠征',()=>change('play'),true);button(496,302,157,40,'放棄',()=>change('title'))
 }
 function end(){
+ if(run.mode===4)return seaResults();
  if(run.mode===3)head(run.retired?'攜 星 歸 來':'無 盡 遠 征 結 束','通過 '+run.cleared+' 層　◆　最高紀錄 '+meta.depth+' 層　◆　擊敗頭目 '+floor(run.cleared/5)+' 位');
  else head(won?'月 光 歸 來':'遠 征 結 束',won?(run.mode===2?'連戰完成！本次用時 '+Math.ceil(run.elapsed)+' 秒　◆　最快紀錄 '+meta.rush+' 秒':'焚星巨像已倒下。月光穿過塔頂，重新照亮林中的小徑。'):'星火會照亮下一次的旅途。');
  panel(240,158,480,236);glow(480,215,65,'#ffce7940');sprite(won?'crown':'fire',480,215,4);
@@ -1439,7 +1751,7 @@ function draw(){
  let level=['play','route','camp','pause','loot','bag','end','confirm'].includes(screen)||screen==='guide'&&helpFrom==='pause';
  if(level&&!run.retired&&!(screen==='bag'&&bagFrom==='crossroads'))stage();else{g.drawImage(title,0,0,960,540);motes(true)}
  if(screen!=='play'&&screen!=='title')rect(0,0,960,540,'#030d21d6');
- let fn={title:home,oaths:oathsMenu,crossroads,retire,talents:trailStats,modes:selectMode,camp,choose:selectWeapon,bag,route,loot:chooseLoot,pause:pauseMenu,meta:blessing,guide,end,confirm:confirmExit}[screen];if(fn)fn();
+ let fn={title:home,chart:seaMap,oaths:oathsMenu,crossroads,retire,talents:trailStats,modes:selectMode,camp,choose:selectWeapon,bag,route,loot:chooseLoot,pause:pauseMenu,meta:blessing,guide,end,confirm:confirmExit}[screen];if(fn)fn();
  if(nt>0){panel(294,7,372,43,'#301e29',gold);text(notice,480,28,14,cream)}
  C.style.cursor=buttons.some(b=>inside(b))?'pointer':screen==='play'?'crosshair':'default'
 }
@@ -1467,22 +1779,24 @@ window.onkeydown=e=>{
  if(e.repeat)return;unlock();keys[k]=true;
  if(k==='KeyM')return toggle();if(k==='KeyF')return full();
  if(k==='Escape'){
- if(screen==='oaths')change('title');else if(screen==='retire')change('crossroads');else if(screen==='talents')change('bag');else if(screen==='play')change('pause');else if(screen==='pause')change('play');else if(screen==='bag')closeBag();else if(screen==='guide')change(helpFrom);else if(screen==='confirm')change('pause');else if(screen==='choose')change(mode===3?'oaths':'modes');else if(['end','modes','meta'].includes(screen))change('title');return
+ if(screen==='chart')change('title');else if(screen==='end'&&run.mode===4)chart();else if(screen==='oaths')change('title');else if(screen==='retire')change('crossroads');else if(screen==='talents')change('bag');else if(screen==='play')change('pause');else if(screen==='pause')change('play');else if(screen==='bag')closeBag();else if(screen==='guide')change(helpFrom);else if(screen==='confirm')change('pause');else if(screen==='choose')change(mode===4?'chart':mode===3?'oaths':'modes');else if(['end','modes','meta'].includes(screen))change('title');return
  }
  if(k==='KeyB'||k==='Tab'){if(screen==='talents')change('bag');else if(screen==='bag')closeBag();else if(['play','loot','pause','route','camp','crossroads'].includes(screen))openBag(screen);return}
  if(screen==='play'){
  if(k==='Space'||k.startsWith('Shift'))dodge();
+ if(k==='KeyL'&&run.mode===4)parry();
  if(k==='KeyJ')requestAttack();
  if(k==='KeyK')skill();if(k==='KeyQ')potion();return
  }
+ if(screen==='chart'&&/^Digit[1-8]$/.test(k))return launch(+k.at(-1)-1);
  if(screen==='route'&&/^Digit[12]$/.test(k))return click(buttons[+k.at(-1)-1]);
  if(screen==='oaths'&&/^Digit[1234]$/.test(k))return click(buttons[+k.at(-1)-1]);
  if(screen==='modes'&&k==='Digit4')return endless();
  if(['crossroads','modes','camp','choose','loot'].includes(screen)&&/^Digit[123]$/.test(k))return click(buttons[+k.at(-1)-1]);
- if(k==='Enter'||k==='Space')return click(buttons[focus<0?screen==='bag'?12:0:focus]);
+ if(k==='Enter'||k==='Space')return click(buttons[focus<0?screen==='bag'?12:screen==='chart'?10:0:focus]);
  if(k.startsWith('Arrow')){let n=buttons.length,step=(screen==='bag'&&(k==='ArrowDown'||k==='ArrowUp'))?4:1;
  focus=focus<0?0:(focus+(['ArrowUp','ArrowLeft'].includes(k)?-step:step)+n)%n;fx(287,389,.055)}
 };
 let last=0;
 function loop(t){let d=min(.06,(t-last)/1000);last=t;while(d>0){let slice=min(d,1/90);advance(slice);d-=slice}draw();requestAnimationFrame(loop)}
-Promise.all([title.decode(),arena.decode(),ice.decode(),forge.decode()]).then(()=>requestAnimationFrame(loop));
+Promise.all([title.decode(),arena.decode(),ice.decode(),forge.decode(),tide.decode(),shrine.decode()]).then(()=>requestAnimationFrame(loop));
